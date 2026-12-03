@@ -293,9 +293,13 @@ def thumb_job(lora: str, idea: str, variants: int, mode: str, seed: int | None, 
     else:
         steps, cfg, loras = settings.final_steps, settings.final_cfg, [(lora_file(lora), lora_strength)]
     base = seed if seed is not None else random.randint(1, 2 ** 31 - 1)
-    tid = time.strftime("%Y%m%d-%H%M%S")
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    tid = stamp
+    while (config.THUMBS / tid).exists():  # zwei Aufträge in derselben Sekunde
+        n += 1
+        tid = f"{stamp}-{n}"
     out = config.THUMBS / tid
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True)
     prompt = f"a photo of {meta['trigger']} {meta['klasse']}, {idea.strip()}"
     seeds = [base + i for i in range(variants)]
     pf = out / "prompts.txt"

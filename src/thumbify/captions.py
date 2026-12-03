@@ -18,7 +18,7 @@ PROMPT = (
     "Describe this photo of a person for an image training dataset. "
     "Answer with ONE short line of comma-separated phrases, no full sentences, in this order: "
     "facial expression, head direction or gesture, clothing (color, type, visible print), background or location, lighting. "
-    "Do not describe the face shape, hair, beard, age, skin or eye color. Do not mention the person's name. "
+    "Do not describe the face shape, hair, beard, age, skin or eye color. Do not mention the person's name or any brand names. "
     "Example: big smile, looking at the camera, wearing a navy t-shirt with a green print, in front of a green screen, soft studio light"
 )
 
