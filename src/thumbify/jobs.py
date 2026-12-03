@@ -129,7 +129,7 @@ class Queue:
                    HF_HUB_DISABLE_PROGRESS_BARS="1")
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(config.REPO / "src"), env.get("PYTHONPATH")]))
         job.log(" ".join(st.cmd))
-        self._proc = subprocess.Popen(st.cmd, cwd=str(config.MUSUBI if config.MUSUBI.exists() else config.REPO),
+        self._proc = subprocess.Popen(st.cmd, cwd=str(config.DATA),
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                                       text=True, encoding="utf-8", errors="replace", bufsize=1,
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

@@ -13,6 +13,9 @@ dependencies = [
     "opencv-python>=4.10",
     "pillow>=10.0",
     "pillow-heif>=0.18",
+    "huggingface_hub>=0.26",
+    # Training und Bilderzeugung (kohya-ss, Apache 2.0); PyTorch installiert install.bat passend zur Grafikkarte
+    "musubi-tuner @ git+https://github.com/kohya-ss/musubi-tuner@v0.3.6",
 ]
 
 [project.scripts]
@@ -24,3 +27,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thumbify"]
+
+[tool.hatch.metadata]
+allow-direct-references = true

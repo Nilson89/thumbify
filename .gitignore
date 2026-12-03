@@ -8,3 +8,4 @@ loras/
 output/
 config/local.yaml
 *.safetensors
+thumbify.cmd

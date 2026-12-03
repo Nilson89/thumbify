@@ -251,7 +251,7 @@ def _evaluate(job: Job, lora: str) -> None:
                       encoding="utf-8")
         cmd = musubi.generate_cmd(pf, out, [(f, 1.0)])
         job.log(" ".join(cmd))
-        r = subprocess.run(cmd, cwd=str(config.MUSUBI), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        r = subprocess.run(cmd, cwd=str(config.DATA), capture_output=True, text=True, encoding="utf-8", errors="replace",
                            env=_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         job.log(r.stdout[-4000:])
         if r.returncode != 0:

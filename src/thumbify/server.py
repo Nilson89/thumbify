@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, gpu, workflows as wf
+from . import config, gpu, musubi, workflows as wf
 from .jobs import get_queue
 
 WEB = Path(__file__).parent / "web"
@@ -56,7 +56,7 @@ def status():
     files = {"Bildmodell": config.DIT, "VAE": config.VAE, "Text-Encoder": config.TEXT_ENCODER,
              "Lightning": config.LIGHTNING, "Gesichtserkennung": config.YUNET, "Gesichtsmerkmale": config.SFACE}
     return {"gpu": gpu.state(), "modelle": {k: v.exists() for k, v in files.items()},
-            "musubi": (config.MUSUBI / "src").exists(), "daten": str(config.DATA)}
+            "musubi": musubi.SRC().exists(), "daten": str(config.DATA)}
 
 
 @app.get("/api/jobs")

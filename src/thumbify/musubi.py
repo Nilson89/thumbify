@@ -6,7 +6,16 @@ from pathlib import Path
 
 from . import config
 
-SRC = lambda: config.MUSUBI / "src" / "musubi_tuner"  # noqa: E731
+
+
+def SRC() -> Path:
+    """Ordner der musubi-tuner-Skripte: installiertes Paket, sonst ein Checkout unter THUMBIFY_MUSUBI."""
+    import importlib.util
+
+    spec = importlib.util.find_spec("musubi_tuner")
+    if spec and spec.origin:
+        return Path(spec.origin).parent
+    return config.MUSUBI / "src" / "musubi_tuner"
 
 
 def dataset_toml(image_dir: Path, cache_dir: Path, resolution: int) -> str:

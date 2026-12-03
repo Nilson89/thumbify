@@ -49,7 +49,8 @@ def main() -> None:
     from . import config
     from .facecheck import IMAGE_EXT, load_rgb
 
-    sys.path.insert(0, str(config.MUSUBI / "src"))
+    if (config.MUSUBI / "src").exists():
+        sys.path.insert(0, str(config.MUSUBI / "src"))
     from musubi_tuner.qwen_image.qwen_image_utils import load_qwen2_5_vl
 
     folder = Path(a.dir)
