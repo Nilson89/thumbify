@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+# Nutzerdaten: Fotos, Modelle, LoRAs und erzeugte Bilder gehören nie ins Repo
+data/
+models/
+loras/
+output/
+config/local.yaml
+*.safetensors
