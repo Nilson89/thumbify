@@ -1,0 +1,325 @@
+"""Foto-Sets, LoRAs und Thumbnails: legt Ordner an und baut die Jobs für die Warteschlange."""
+from __future__ import annotations
+
+import json
+import random
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from . import config, musubi
+from .facecheck import IMAGE_EXT, FaceModels, autocrop, check_set, similarity
+from .jobs import Job, Step
+
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$")
+
+# Feste Prompts zum Vergleich der Zwischenstände (gleiche Seeds für alle Checkpoints)
+EVAL_PROMPTS = [
+    ("close-up portrait, shocked expression, mouth open, dramatic rim light, dark studio background", 101),
+    ("wearing a white shirt, outdoors in a city street at golden hour, looking into the camera", 303),
+    ("pointing at the viewer, excited, bright yellow background, studio lighting", 404),
+    ("laughing, wearing a red t-shirt, in a forest, natural daylight", 707),
+]
+
+
+def safe_name(name: str) -> str:
+    name = name.strip()
+    if not NAME_RE.match(name):
+        raise ValueError("Name: nur Buchstaben, Ziffern, Leerzeichen, - und _, höchstens 40 Zeichen")
+    return name
+
+
+def _json(p: Path, default=None):
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+
+
+def _write(p: Path, data) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ---------------------------------------------------------------- Foto-Sets
+
+def set_dir(name: str) -> Path:
+    return config.SETS / safe_name(name)
+
+
+def list_sets() -> list[dict]:
+    out = []
+    for d in sorted(config.SETS.glob("*")) if config.SETS.exists() else []:
+        if d.is_dir():
+            imgs = [f for f in (d / "bilder").glob("*") if f.suffix.lower() in IMAGE_EXT] if (d / "bilder").exists() else []
+            check = _json(d / "check.json", {})
+            out.append({"name": d.name, "bilder": len(imgs), "ampel": check.get("set", {}).get("ampel"),
+                        "captions": sum(1 for f in imgs if f.with_suffix(".txt").exists())})
+    return out
+
+
+def add_photos(name: str, files: list[tuple[str, bytes]], crop: bool = True) -> int:
+    """Speichert hochgeladene Fotos. Mit ``crop`` wird jedes auf Kopf und Schultern zugeschnitten (Original bleibt in /original)."""
+    d = set_dir(name)
+    orig, imgs = d / "original", d / "bilder"
+    orig.mkdir(parents=True, exist_ok=True)
+    imgs.mkdir(parents=True, exist_ok=True)
+    fm = FaceModels() if crop else None
+    n = 0
+    for fname, data in files:
+        stem = re.sub(r"[^A-Za-z0-9_-]", "_", Path(fname).stem)[:60] or "foto"
+        ext = Path(fname).suffix.lower()
+        if ext not in IMAGE_EXT:
+            continue
+        src = orig / f"{stem}{ext}"
+        i = 1
+        while src.exists():
+            src = orig / f"{stem}_{i}{ext}"
+            i += 1
+        src.write_bytes(data)
+        dst = imgs / f"{src.stem}.jpg"
+        if not (crop and autocrop(src, dst, fm)):
+            from .facecheck import load_rgb
+            im = load_rgb(src)
+            im.thumbnail((2048, 2048))
+            im.save(dst, quality=95)
+        n += 1
+    (d / "check.json").unlink(missing_ok=True)
+    return n
+
+
+def remove_photo(name: str, image: str) -> None:
+    imgs = set_dir(name) / "bilder"
+    f = imgs / Path(image).name
+    f.unlink(missing_ok=True)
+    f.with_suffix(".txt").unlink(missing_ok=True)
+    (set_dir(name) / "check.json").unlink(missing_ok=True)
+
+
+def run_check(name: str) -> dict:
+    d = set_dir(name)
+    res = check_set(d / "bilder")
+    for b in res["bilder"]:
+        t = (d / "bilder" / b["bild"]).with_suffix(".txt")
+        b["caption"] = t.read_text(encoding="utf-8") if t.exists() else ""
+    _write(d / "check.json", res)
+    return res
+
+
+def get_set(name: str) -> dict:
+    d = set_dir(name)
+    check = _json(d / "check.json")
+    imgs = sorted(f for f in (d / "bilder").glob("*") if f.suffix.lower() in IMAGE_EXT) if (d / "bilder").exists() else []
+    caps = {f.name: (f.with_suffix(".txt").read_text(encoding="utf-8") if f.with_suffix(".txt").exists() else "") for f in imgs}
+    return {"name": d.name, "bilder": [f.name for f in imgs], "captions": caps, "check": check, "meta": _json(d / "set.json", {})}
+
+
+def save_caption(name: str, image: str, text: str) -> None:
+    f = set_dir(name) / "bilder" / Path(image).name
+    f.with_suffix(".txt").write_text(text.strip(), encoding="utf-8")
+
+
+def caption_job(name: str, trigger: str, klasse: str, only_missing: bool) -> Job:
+    d = set_dir(name)
+    _write(d / "set.json", {"trigger": trigger, "klasse": klasse})
+    cmd = [str(config.PYTHON), "-m", "thumbify.captions", "--dir", str(d / "bilder"), "--trigger", trigger, "--klasse", klasse]
+    if only_missing:
+        cmd.append("--nur-fehlende")
+
+    def parse(line: str):
+        if line.startswith("{"):
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                return None
+            if ev.get("event") == "progress":
+                return {"done": ev["done"], "total": ev["total"], "letzte": ev.get("caption", "")}
+        return None
+
+    return Job(kind="captions", title=f"Bildbeschreibungen für {name}", steps=[Step("Bildbeschreibungen", cmd=cmd, parse=parse)])
+
+
+# ---------------------------------------------------------------- LoRAs
+
+def lora_dir(name: str) -> Path:
+    return config.LORAS / safe_name(name)
+
+
+def list_loras() -> list[dict]:
+    out = []
+    for d in sorted(config.LORAS.glob("*")) if config.LORAS.exists() else []:
+        meta = _json(d / "lora.json")
+        if meta:
+            out.append(meta)
+    return out
+
+
+def get_lora(name: str) -> dict:
+    meta = _json(lora_dir(name) / "lora.json")
+    if not meta:
+        raise FileNotFoundError(name)
+    return meta
+
+
+def select_checkpoint(name: str, file: str) -> dict:
+    d = lora_dir(name)
+    meta = get_lora(name)
+    if not (d / Path(file).name).exists():
+        raise FileNotFoundError(file)
+    meta["gewaehlt"] = Path(file).name
+    _write(d / "lora.json", meta)
+    return meta
+
+
+def lora_file(name: str) -> Path:
+    meta = get_lora(name)
+    return lora_dir(name) / meta["gewaehlt"]
+
+
+def train_job(lora: str, set_name: str, settings: config.Settings) -> Job:
+    d = lora_dir(lora)
+    if (d / "lora.json").exists():
+        raise ValueError(f"Ein LoRA namens {lora} gibt es schon")
+    sd = set_dir(set_name)
+    meta_set = _json(sd / "set.json", {})
+    if not meta_set.get("trigger"):
+        raise ValueError("Für das Set fehlen noch die Bildbeschreibungen (Triggerwort)")
+    file_stem = re.sub(r"[^A-Za-z0-9_-]", "_", lora)
+    d.mkdir(parents=True)
+    # Kopie der Trainingsdaten, damit spätere Änderungen am Set das LoRA nicht verändern
+    train_imgs = d / "trainingsbilder"
+    shutil.copytree(sd / "bilder", train_imgs)
+    toml = d / "dataset.toml"
+    toml.write_text(musubi.dataset_toml(train_imgs, d / "cache", settings.resolution), encoding="utf-8")
+    meta = {"name": lora, "datei": file_stem, "set": set_name, "trigger": meta_set["trigger"], "klasse": meta_set.get("klasse", "man"),
+            "erstellt": time.strftime("%Y-%m-%d %H:%M"), "status": "training", "schritte": settings.train_steps,
+            "checkpoints": [], "gewaehlt": None}
+    _write(d / "lora.json", meta)
+
+    def evaluate(job: Job) -> None:
+        _evaluate(job, lora)
+
+    steps = [Step("Daten vorbereiten: Bilder", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[:1]]
+    steps += [Step("Daten vorbereiten: Texte", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[1:]]
+    steps.append(Step("Training", cmd=musubi.train_cmd(toml, d, file_stem, settings), parse=musubi.parse_train, weight=10))
+    steps.append(Step("Zwischenstände vergleichen", func=evaluate, weight=2))
+
+    def done(job: Job) -> None:
+        m = get_lora(lora)
+        m["status"] = "fertig"
+        m["dauer_min"] = round((time.time() - (job.started or time.time())) / 60)
+        _write(d / "lora.json", m)
+
+    return Job(kind="training", title=f"LoRA {lora} trainieren", steps=steps, on_done=done)
+
+
+def _checkpoints(d: Path, stem: str) -> list[tuple[int, Path]]:
+    out = []
+    for f in d.glob(f"{stem}*.safetensors"):
+        m = re.search(r"-step(\d+)$", f.stem)
+        step = int(m.group(1)) if m else 10 ** 9  # Enddatei
+        out.append((step, f))
+    return sorted(out)
+
+
+def _evaluate(job: Job, lora: str) -> None:
+    """Erzeugt für die zweite Hälfte der Checkpoints je 4 Testbilder und misst die Ähnlichkeit zum Set."""
+    from .jobs import get_queue  # noqa: F401  (nur für Typen)
+    import subprocess
+
+    d = lora_dir(lora)
+    meta = get_lora(lora)
+    cps = _checkpoints(d, meta["datei"])
+    final = [c for c in cps if c[0] == 10 ** 9]
+    steps_only = [c for c in cps if c[0] != 10 ** 9]
+    total = meta["schritte"]
+    chosen = [c for c in steps_only if c[0] >= total * 0.5] + [(total, f) for _, f in final]
+    # doppelte Enddatei (gleicher Stand wie letzter Zwischenstand) vermeiden
+    seen, todo = set(), []
+    for st, f in chosen:
+        if st not in seen:
+            seen.add(st)
+            todo.append((st, f))
+    prefix = f"a photo of {meta['trigger']} {meta['klasse']}, "
+    results = []
+    for k, (st, f) in enumerate(todo, 1):
+        job.step = f"Zwischenstand {k}/{len(todo)} (Schritt {st})"
+        job.save()
+        out = d / "vergleich" / f"schritt_{st:05d}"
+        out.mkdir(parents=True, exist_ok=True)
+        pf = out / "prompts.txt"
+        pf.write_text("\n".join(musubi.prompt_line(prefix + p, 1024, 1024, seed, 20, 4.0) for p, seed in EVAL_PROMPTS),
+                      encoding="utf-8")
+        cmd = musubi.generate_cmd(pf, out, [(f, 1.0)])
+        job.log(" ".join(cmd))
+        r = subprocess.run(cmd, cwd=str(config.MUSUBI), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env=_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        job.log(r.stdout[-4000:])
+        if r.returncode != 0:
+            raise RuntimeError(f"Testbilder für Schritt {st} fehlgeschlagen")
+        imgs = sorted(out.glob("*.png"))
+        sims = similarity(d / "trainingsbilder", imgs)
+        vals = [s["aehnlichkeit"] or 0 for s in sims]
+        results.append({"schritt": st, "datei": f.name, "aehnlichkeit": round(sum(vals) / max(1, len(vals)), 3),
+                        "bilder": [str(i.relative_to(d)).replace("\\", "/") for i in imgs]})
+        job.progress = min(0.99, job.progress + 0.15 / max(1, len(todo)))
+        job.save()
+    meta = get_lora(lora)
+    meta["checkpoints"] = results
+    # Empfehlung: höchste Ähnlichkeit; bei Gleichstand (±0,01) der frühere Stand, der folgt meist dem Prompt besser
+    if results:
+        best = max(r["aehnlichkeit"] for r in results)
+        rec = next(r for r in results if r["aehnlichkeit"] >= best - 0.01)
+        meta["empfohlen"] = rec["datei"]
+        meta["gewaehlt"] = meta.get("gewaehlt") or rec["datei"]
+    _write(d / "lora.json", meta)
+
+
+def _env() -> dict:
+    import os
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1", PYTORCH_HIP_ALLOC_CONF="expandable_segments:True")
+    return env
+
+
+# ---------------------------------------------------------------- Thumbnails
+
+def thumb_job(lora: str, idea: str, variants: int, mode: str, seed: int | None, settings: config.Settings,
+              lora_strength: float = 1.0) -> Job:
+    meta = get_lora(lora)
+    if not meta.get("gewaehlt"):
+        raise ValueError("Das LoRA hat noch keinen gewählten Stand")
+    w, h = settings.thumb_size
+    if mode == "vorschau":
+        steps, cfg, loras = settings.preview_steps, 1.0, [(lora_file(lora), lora_strength), (config.LIGHTNING, 1.0)]
+    else:
+        steps, cfg, loras = settings.final_steps, settings.final_cfg, [(lora_file(lora), lora_strength)]
+    base = seed if seed is not None else random.randint(1, 2 ** 31 - 1)
+    tid = time.strftime("%Y%m%d-%H%M%S")
+    out = config.THUMBS / tid
+    out.mkdir(parents=True, exist_ok=True)
+    prompt = f"a photo of {meta['trigger']} {meta['klasse']}, {idea.strip()}"
+    seeds = [base + i for i in range(variants)]
+    pf = out / "prompts.txt"
+    pf.write_text("\n".join(musubi.prompt_line(prompt, w, h, s, steps, cfg) for s in seeds), encoding="utf-8")
+    _write(out / "thumb.json", {"id": tid, "lora": lora, "idee": idea, "prompt": prompt, "modus": mode, "seeds": seeds,
+                                "schritte": steps, "cfg": cfg, "staerke": lora_strength, "erstellt": time.strftime("%Y-%m-%d %H:%M")})
+
+    def done(job: Job) -> None:
+        m = _json(out / "thumb.json")
+        imgs = sorted(out.glob("*.png"))
+        m["bilder"] = [i.name for i in imgs]
+        m["dauer_s"] = round(time.time() - (job.started or time.time()))
+        _write(out / "thumb.json", m)
+        job.result = {"thumb": tid}
+
+    return Job(kind="thumbnail", title=f"{variants} Varianten: {idea[:40]}",
+               steps=[Step("Bilder erzeugen", cmd=musubi.generate_cmd(pf, out, loras), parse=musubi.parse_generate)],
+               on_done=done)
+
+
+def list_thumbs() -> list[dict]:
+    out = []
+    for d in sorted(config.THUMBS.glob("*"), reverse=True) if config.THUMBS.exists() else []:
+        m = _json(d / "thumb.json")
+        if m and m.get("bilder"):
+            out.append(m)
+    return out

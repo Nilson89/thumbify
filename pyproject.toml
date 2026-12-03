@@ -5,7 +5,18 @@ description = "Train a face LoRA from your own photos and generate YouTube thumb
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "opencv-python>=4.10",
+    "pillow>=10.0",
+    "pillow-heif>=0.18",
+]
+
+[project.scripts]
+thumbify = "thumbify.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

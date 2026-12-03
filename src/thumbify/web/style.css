@@ -1,0 +1,90 @@
+[hidden] { display: none !important; }
+:root {
+  --bg: #16181c; --karte: #1f2228; --linie: #2e323a; --text: #e9eaec; --leise: #9aa0aa;
+  --akzent: #ff8a1f; --akzent2: #ffb366; --gruen: #3ecf8e; --gelb: #f5c542; --rot: #ff5c5c;
+  --radius: 12px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 28px; padding: 14px 24px; border-bottom: 1px solid var(--linie); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.brand { font-weight: 800; font-size: 24px; letter-spacing: -0.5px; }
+.brand span { color: var(--akzent); }
+nav { display: flex; gap: 6px; }
+nav button { background: none; border: 0; color: var(--leise); padding: 8px 14px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+nav button.aktiv { background: var(--karte); color: var(--text); }
+.gpu { margin-left: auto; width: 260px; font-size: 12px; color: var(--leise); }
+.gpu-name { color: var(--text); font-weight: 600; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpu-zahlen { display: flex; justify-content: space-between; margin-top: 3px; }
+.bar, .fortschritt { height: 8px; background: var(--linie); border-radius: 4px; overflow: hidden; }
+.bar div, .fortschritt div { height: 100%; width: 0; background: linear-gradient(90deg, var(--akzent), var(--akzent2)); transition: width .6s; }
+main { padding: 20px 24px 110px; }
+.tab { display: none; } .tab.aktiv { display: block; }
+.spalten { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+.karte { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--radius); padding: 16px; }
+aside.karte { position: sticky; top: 80px; }
+h2 { margin: 0 0 12px; font-size: 18px; } h3 { margin: 18px 0 8px; font-size: 15px; }
+.klein { color: var(--leise); font-size: 13px; margin: 6px 0; }
+.leer { color: var(--leise); padding: 60px; text-align: center; border: 1px dashed var(--linie); border-radius: var(--radius); }
+input, select, textarea { background: #14161a; color: var(--text); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%; }
+textarea { resize: vertical; }
+button, .knopf { background: var(--akzent); color: #1a1a1a; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; white-space: nowrap; font-size: 14px; }
+button:disabled { opacity: .5; cursor: default; }
+.zweit { background: var(--linie); color: var(--text); }
+.zeile { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.stapel { display: flex; flex-direction: column; gap: 10px; }
+.stapel label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--leise); }
+label.check { display: flex; flex-direction: row; gap: 6px; align-items: center; color: var(--leise); font-size: 13px; white-space: nowrap; }
+label.check input { width: auto; }
+.liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.liste li { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.liste li:hover { background: #262a31; } .liste li.aktiv { background: #2c2117; outline: 1px solid var(--akzent); }
+.liste small { color: var(--leise); }
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.kopf h2 { margin: 0; }
+.aktionen { display: flex; gap: 10px; align-items: center; }
+.punkt { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.gruen { background: var(--gruen); } .gelb { background: var(--gelb); } .rot { background: var(--rot); }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+.foto { background: var(--karte); border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; position: relative; }
+.foto img { width: 100%; aspect-ratio: 4/5; object-fit: cover; display: block; cursor: zoom-in; }
+.foto.problem { border-color: var(--rot); }
+.foto .marken { position: absolute; top: 6px; left: 6px; right: 34px; display: flex; flex-wrap: wrap; gap: 4px; }
+.foto .marke { background: rgba(255, 92, 92, .92); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 5px; }
+.foto .weg { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.6); color: #fff; padding: 2px 8px; font-weight: 400; }
+.foto textarea { border: 0; border-top: 1px solid var(--linie); border-radius: 0; font-size: 12px; min-height: 64px; background: #191b20; }
+.bewertung { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; margin-bottom: 14px; }
+.ampel { font-size: 42px; font-weight: 800; text-align: center; min-width: 110px; }
+.ampel small { display: block; font-size: 12px; color: var(--leise); font-weight: 400; }
+.messwerte { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 8px; }
+.messwert b { display: block; font-size: 20px; }
+.messwert span { color: var(--leise); font-size: 12px; }
+.hinweise { margin: 6px 0 0; padding-left: 18px; color: var(--gelb); }
+.captions-karte { margin-bottom: 4px; }
+.pille { background: var(--linie); padding: 4px 10px; border-radius: 99px; font-size: 13px; }
+.kennzahlen { display: flex; gap: 26px; margin: 12px 0; flex-wrap: wrap; }
+canvas { width: 100%; height: 160px; background: #14161a; border-radius: 8px; }
+.stand { margin-top: 16px; }
+.stand-kopf { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.stand-kopf .wert { font-size: 20px; font-weight: 800; }
+.stand.empfohlen { outline: 2px solid var(--akzent); }
+.bilderreihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bilderreihe img, .galerie img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+.vorschlaege { display: flex; flex-wrap: wrap; gap: 6px; }
+.vorschlaege button { background: var(--linie); color: var(--text); font-weight: 400; font-size: 12px; padding: 5px 9px; }
+.modus { display: flex; flex-direction: column; gap: 6px; }
+.modus label { flex-direction: row !important; align-items: center; gap: 8px !important; color: var(--text) !important; font-size: 14px !important; }
+.modus input { width: auto; } .modus small { color: var(--leise); }
+.thumb-gruppe { margin-bottom: 22px; }
+.thumb-gruppe .klein b { color: var(--text); }
+.galerie { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.galerie .bild { position: relative; }
+.galerie a { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,.65); color: #fff; padding: 4px 9px; border-radius: 6px; font-size: 12px; text-decoration: none; }
+footer { position: fixed; left: 0; right: 0; bottom: 0; background: #121418; border-top: 1px solid var(--linie); padding: 10px 24px; display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow: auto; }
+.job { display: grid; grid-template-columns: 260px 1fr 220px auto; gap: 14px; align-items: center; font-size: 13px; }
+.job .fortschritt { height: 6px; }
+.job .status { color: var(--leise); }
+.job.fehler .status { color: var(--rot); }
+.job button { padding: 3px 9px; font-size: 12px; background: var(--linie); color: var(--text); font-weight: 400; }
+.gross { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; cursor: zoom-out; padding: 30px; }
+.gross img { max-width: 100%; max-height: 88vh; border-radius: 8px; }
+.gross-info { color: var(--leise); margin-top: 10px; font-size: 13px; max-width: 900px; text-align: center; }

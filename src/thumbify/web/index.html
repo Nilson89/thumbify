@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thumbify</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">thumb<span>ify</span></div>
+  <nav>
+    <button data-tab="fotos" class="aktiv">1 · Fotos</button>
+    <button data-tab="training">2 · Training</button>
+    <button data-tab="thumbs">3 · Thumbnails</button>
+  </nav>
+  <div id="gpu" class="gpu" title="Grafikkarte live">
+    <div class="gpu-name" id="gpu-name">Grafikkarte …</div>
+    <div class="bar"><div id="gpu-mem"></div></div>
+    <div class="gpu-zahlen"><span id="gpu-mem-txt">– GB</span><span id="gpu-load-txt">– %</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- 1 Fotos -->
+  <section id="tab-fotos" class="tab aktiv">
+    <div class="spalten">
+      <aside class="karte">
+        <h2>Foto-Sets</h2>
+        <ul id="set-liste" class="liste"></ul>
+        <form id="set-neu" class="zeile">
+          <input name="name" placeholder="Neues Set, z. B. ich-2026" required>
+          <button>Anlegen</button>
+        </form>
+      </aside>
+      <div class="inhalt">
+        <div id="set-leer" class="leer">Lege links ein Foto-Set an oder wähle eins aus.</div>
+        <div id="set-ansicht" hidden>
+          <div class="kopf">
+            <h2 id="set-titel"></h2>
+            <div class="aktionen">
+              <label class="knopf zweit">Fotos hinzufügen<input id="upload" type="file" multiple accept="image/*,.hif,.heic" hidden></label>
+              <label class="check"><input id="zuschneiden" type="checkbox" checked> auf Kopf und Schultern zuschneiden</label>
+              <button id="pruefen">Set prüfen</button>
+            </div>
+          </div>
+          <div id="bewertung" class="karte bewertung" hidden></div>
+          <div class="karte captions-karte">
+            <h3>Bildbeschreibungen</h3>
+            <p class="klein">Die KI beschreibt Ausdruck, Kleidung und Hintergrund jedes Fotos. Dein Gesicht lernt das Modell dann unter dem Triggerwort, nicht dein Shirt oder dein Zimmer.</p>
+            <form id="caption-form" class="zeile">
+              <input name="trigger" placeholder="Triggerwort, z. B. n1lsn" required>
+              <select name="klasse"><option value="man">Mann</option><option value="woman">Frau</option><option value="person">Person</option></select>
+              <label class="check"><input name="nur_fehlende" type="checkbox"> nur fehlende</label>
+              <button>Beschreiben lassen</button>
+            </form>
+          </div>
+          <div id="foto-raster" class="raster"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Training -->
+  <section id="tab-training" class="tab">
+    <div class="spalten">
+      <aside class="karte">
+        <h2>Meine LoRAs</h2>
+        <ul id="lora-liste" class="liste"></ul>
+        <h3>Neues LoRA trainieren</h3>
+        <form id="train-form" class="stapel">
+          <input name="name" placeholder="Name, z. B. Niels Studio" required>
+          <select name="set" id="train-set"></select>
+          <label>Schritte <input name="schritte" type="number" value="2000" min="250" max="4000" step="250"></label>
+          <button>Training starten</button>
+          <p class="klein">Etwa 5 Sekunden pro Schritt auf einer 32-GB-Karte. Alle 250 Schritte wird ein Zwischenstand gespeichert.</p>
+        </form>
+      </aside>
+      <div class="inhalt">
+        <div id="lora-leer" class="leer">Wähle links ein LoRA oder starte ein Training.</div>
+        <div id="lora-ansicht" hidden>
+          <div class="kopf"><h2 id="lora-titel"></h2><span id="lora-status" class="pille"></span></div>
+          <div id="lora-training" class="karte" hidden>
+            <div class="fortschritt"><div id="train-bar"></div></div>
+            <div class="kennzahlen" id="train-zahlen"></div>
+            <canvas id="loss" width="900" height="160"></canvas>
+          </div>
+          <div id="lora-vergleich"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Thumbnails -->
+  <section id="tab-thumbs" class="tab">
+    <div class="spalten">
+      <aside class="karte">
+        <h2>Neues Thumbnail</h2>
+        <form id="thumb-form" class="stapel">
+          <select name="lora" id="thumb-lora" required></select>
+          <textarea name="idee" rows="5" placeholder="Was passiert im Bild? z. B. shocked, holding a glowing red graphics card, dark studio with orange light, dramatic rim light"></textarea>
+          <div class="vorschlaege" id="vorschlaege"></div>
+          <label>Varianten <input name="varianten" type="number" value="4" min="1" max="8"></label>
+          <label>Stärke des LoRA <input name="staerke" type="range" min="0.6" max="1.2" step="0.05" value="1"><output>1.00</output></label>
+          <div class="modus">
+            <label><input type="radio" name="modus" value="vorschau" checked> Schnelle Vorschau <small>8 Schritte, ~30 s/Bild</small></label>
+            <label><input type="radio" name="modus" value="final"> Final <small>25 Schritte, ~2 min/Bild</small></label>
+          </div>
+          <input name="seed" type="number" placeholder="Seed (leer = zufällig)">
+          <button>Erzeugen</button>
+        </form>
+      </aside>
+      <div class="inhalt"><div id="thumb-galerie"></div></div>
+    </div>
+  </section>
+</main>
+
+<footer id="jobs"></footer>
+<div id="gross" class="gross" hidden><img alt=""><div class="gross-info"></div></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
