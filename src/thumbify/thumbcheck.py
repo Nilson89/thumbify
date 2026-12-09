@@ -158,7 +158,7 @@ def evaluate(m: dict, fertig: bool = False) -> list[Muster]:
                           "Ein zweites großes Gesicht im Bild. Bei KI-Bildern oft ein Fehler (doppelte Person), dann neu erzeugen. Wenn es gewollt ist, ignorieren."
                           if m["zweites_gesicht"] else "Ein Gesicht zieht den Blick, nichts konkurriert damit."))
         out.append(Muster("schaerfe", "Gesicht scharf", m["schaerfe"] >= SHARP_MIN, f"Schärfe {round(m['schaerfe'])}",
-                          "Das Gesicht wirkt weich. Final-Modus statt Vorschau nutzen oder einen anderen Seed probieren."
+                          "Das Gesicht wirkt weich. Final-Modus statt Vorschau nutzen, nachschärfen (Knopf „Aufhellen und schärfen“) oder einen anderen Seed probieren."
                           if m["schaerfe"] < SHARP_MIN else "Das Gesicht ist scharf genug."))
         out.append(Muster("gesicht_licht", "Gesicht gut beleuchtet", m["gesicht_helligkeit"] >= FACE_BRIGHT_MIN,
                           f"Helligkeit im Gesicht {round(m['gesicht_helligkeit'] * 100)} %",
@@ -178,14 +178,14 @@ def evaluate(m: dict, fertig: bool = False) -> list[Muster]:
                       "Motiv und Hintergrund sind sich ähnlich. Kontrastfarbe für den Hintergrund probieren, z. B. \"plain bright yellow background\" oder \"dark background with rim light\"."
                       if d < SUBJECT_DELTA else "Motiv und Hintergrund unterscheiden sich deutlich."))
     out.append(Muster("kontrast", "Kräftiger Kontrast", m["kontrast"] >= CONTRAST_MIN, f"{round(m['kontrast'] * 100)} %",
-                      "Das Bild wirkt flach. Mehr Hell-Dunkel probieren: \"dramatic lighting\", \"high contrast\"."
+                      "Das Bild wirkt flach. Nachbearbeiten (Knopf „Aufhellen und schärfen“) oder mehr Hell-Dunkel in die Idee: \"dramatic lighting\", \"high contrast\"."
                       if m["kontrast"] < CONTRAST_MIN else "Genug Hell-Dunkel, das Bild wirkt auch klein."))
     out.append(Muster("farbe", "Kräftige Farben", m["farbigkeit"] >= COLOR_MIN, f"Farbigkeit {round(m['farbigkeit'])}",
                       "Eher blasse Farben. Neben anderen Thumbnails fällt ein Bild mit einer kräftigen Akzentfarbe mehr auf (z. B. \"vivid orange and blue\")."
                       if m["farbigkeit"] < COLOR_MIN else "Die Farben sind kräftig."))
     b = m["helligkeit"]
     out.append(Muster("helligkeit", "Nicht zu dunkel, nicht zu hell", BRIGHT_MIN <= b <= BRIGHT_MAX, f"{round(b * 100)} %",
-                      "Sehr dunkles Bild. Im Dark Mode von YouTube verschwimmt es mit dem Hintergrund. Heller ausleuchten: \"bright, well-lit scene\"." if b < BRIGHT_MIN else
+                      "Sehr dunkles Bild. Im Dark Mode von YouTube verschwimmt es mit dem Hintergrund. Ein dunkler Look kann gewollt sein, dann zumindest aufhellen (Knopf „Aufhellen und schärfen“). Sonst heller ausleuchten: \"bright, well-lit scene\"." if b < BRIGHT_MIN else
                       "Sehr helles Bild. Im Light Mode verschwimmt es mit dem weißen Hintergrund." if b > BRIGHT_MAX else
                       "Die Helligkeit passt für Light und Dark Mode."))
     u = m["unruhe"]
@@ -202,6 +202,10 @@ def evaluate(m: dict, fertig: bool = False) -> list[Muster]:
     out.append(Muster("ecke", "Gesicht nicht unten rechts", not corner_hit, "Gesicht in der Ecke" if corner_hit else "frei",
                       "Unten rechts blendet YouTube die Videolänge ein und verdeckt einen Teil des Gesichts. Motiv etwas höher oder zur Mitte rücken."
                       if corner_hit else "Die Videolängen-Anzeige unten rechts verdeckt kein Gesicht. Text oder Produktdetails dort trotzdem vermeiden."))
+    if not fertig:
+        out.append(Muster("schrift", "Schrift im Bild", None, "selbst prüfen",
+                          "Schrift, die das Modell ins Bild malt (Monitor, Schild, Shirt), ist oft fehlerhaft. "
+                          "Text lieber nicht in die Idee schreiben und später selbst setzen."))
     out.append(Muster("emotion", "Ausdruck und Aussage", None, "selbst prüfen",
                       "Nicht messbar: Passt der Gesichtsausdruck zur Aussage des Videos? Ergänzt das Bild den Titel, statt ihn zu wiederholen?"))
     return out
@@ -229,3 +233,21 @@ def reference_embedding(folder: Path, fm: FaceModels) -> np.ndarray | None:
         return None
     mean = np.mean(embs, 0)
     return mean / np.linalg.norm(mean)
+
+
+def aufbereiten(src: Path, dst: Path, target: float = 0.32) -> Path:
+    """Einfache Nachbearbeitung als Kopie: Tonwerte spreizen, zu dunkle Bilder aufhellen, Farben etwas kräftiger,
+    leicht nachschärfen. KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thumbnails."""
+    from PIL import ImageEnhance, ImageFilter
+
+    luma = np.array([0.299, 0.587, 0.114], np.float32)
+    a = np.asarray(Image.open(src).convert("RGB")).astype(np.float32) / 255
+    lo, hi = np.percentile(a @ luma, (0.5, 99.5))
+    a = np.clip((a - lo) / max(hi - lo, 1e-3), 0, 1)
+    mean = float((a @ luma).mean())
+    if mean < target:
+        a = a ** max(0.55, np.log(target) / np.log(max(mean, 1e-3)))
+    out = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
+    out = ImageEnhance.Color(out).enhance(1.15).filter(ImageFilter.UnsharpMask(radius=2, percent=90, threshold=2))
+    out.save(dst)
+    return dst

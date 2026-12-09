@@ -204,6 +204,17 @@ async def thumb_check(tid: str):
     return await run_in_threadpool(wf.check_thumbs, tid)
 
 
+class Bild(BaseModel):
+    bild: str
+
+
+@app.post("/api/thumbs/{tid}/aufbereiten")
+async def thumb_enhance(tid: str, body: Bild):
+    if not wf.NAME_RE.match(tid):
+        raise ValueError("unbekannter Auftrag")
+    return await run_in_threadpool(wf.enhance_thumb, tid, Path(body.bild).name)
+
+
 @app.post("/api/thumbcheck")
 async def own_check(bild: UploadFile = File(...), lora: str = Form("")):
     data = await bild.read()

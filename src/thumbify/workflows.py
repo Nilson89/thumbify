@@ -343,6 +343,26 @@ def check_thumbs(tid: str) -> dict:
     return m["checks"]
 
 
+def enhance_thumb(tid: str, bild: str) -> dict:
+    """Legt eine aufgehellte, nachgeschärfte Kopie neben das Bild (Original bleibt) und prüft sie."""
+    from . import thumbcheck
+
+    d = config.THUMBS / tid
+    m = _json(d / "thumb.json")
+    if not m or bild not in m.get("bilder", []):
+        raise FileNotFoundError(bild)
+    neu = Path(bild).stem + "_aufbereitet.png"
+    if neu not in m["bilder"]:
+        thumbcheck.aufbereiten(d / bild, d / neu)
+        k = m["bilder"].index(bild)
+        m["bilder"].insert(k + 1, neu)
+        if k < len(m.get("seeds", [])):
+            m["seeds"].insert(k + 1, m["seeds"][k])
+        _write(d / "thumb.json", m)
+    checks = check_thumbs(tid)
+    return {"bild": neu, "check": checks[neu]}
+
+
 def check_upload(filename: str, data: bytes, lora: str | None = None) -> dict:
     """Prüft ein eigenes, fertiges Thumbnail (zum Beispiel ein bereits hochgeladenes)."""
     from . import thumbcheck

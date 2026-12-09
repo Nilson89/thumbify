@@ -261,7 +261,7 @@ async function ladeThumbs() {
     </div>`).join("") || `<div class="leer">Noch keine Thumbnails.</div>`;
   $$("[data-thumb]").forEach((el) => el.onclick = () => {
     const t = ts.find((x) => x.id === el.dataset.thumb);
-    zeigeCheck(t.checks[el.dataset.bild], media(`thumbs/${t.id}/${el.dataset.bild}`), { thumb: t, seed: t.seeds[+el.dataset.k] });
+    zeigeCheck(t.checks[el.dataset.bild], media(`thumbs/${t.id}/${el.dataset.bild}`), { thumb: t, seed: t.seeds[+el.dataset.k], bild: el.dataset.bild });
   });
   ladeEigene();
 }
@@ -282,7 +282,17 @@ function zeigeCheck(c, src, ctx = {}) {
         <div class="tipp">${esc(m.tipp)}</div>
         ${ctx.thumb ? (m.bausteine || []).map((p) => `<button class="baustein" data-baustein="${esc(p)}">„${esc(p)}“ in die Idee übernehmen</button>`).join("") : ""}
       </div></li>`).join("");
-  $("#check-aktionen").innerHTML = ctx.thumb ? `<button class="zweit" id="check-seed">Idee und Seed ${ctx.seed} übernehmen</button>` : "";
+  const kopie = ctx.bild && !ctx.bild.includes("_aufbereitet");
+  $("#check-aktionen").innerHTML = ctx.thumb ? `<button class="zweit" id="check-seed">Idee und Seed ${ctx.seed} übernehmen</button>` +
+    (kopie ? `<button class="zweit" id="check-auf" title="Hellt auf, spreizt den Kontrast, macht Farben etwas kräftiger und schärft leicht nach. Das Original bleibt.">Aufhellen und schärfen (als Kopie)</button>` : "") : "";
+  if (kopie) $("#check-auf").onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = "wird aufbereitet …";
+    try {
+      const r = await api(`/api/thumbs/${ctx.thumb.id}/aufbereiten`, { method: "POST", body: { bild: ctx.bild } });
+      await ladeThumbs();
+      zeigeCheck(r.check, media(`thumbs/${ctx.thumb.id}/${r.bild}`), { ...ctx, bild: r.bild });
+    } catch (x) { zeige(x); e.target.disabled = false; }
+  };
   if (ctx.thumb) {
     const f = $("#thumb-form");
     const uebernehmen = () => { f.idee.value = ctx.thumb.idee; f.seed.value = ctx.seed; f.lora.value = ctx.thumb.lora; };
