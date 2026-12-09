@@ -230,14 +230,14 @@ function zeichneLoss(v) {
 
 // ---------------------------------------------------------------- Thumbnails
 const IDEEN = [
-  "shocked, mouth open, holding a glowing graphics card, dark studio, orange rim light",
-  "pointing at the viewer, excited, bright yellow background, studio lighting",
-  "as a superhero flying over a city made of circuit boards, cinematic",
-  "skeptical, arms crossed, next to a huge stack of money, dramatic light",
-  "sitting at a gaming desk with RGB lights, laughing, wide shot",
+  ["Geschockt mit Grafikkarte", "close-up, shocked expression, mouth wide open, holding a glowing red graphics card next to his face, dark background, orange rim light, high contrast"],
+  ["Zeigt auf dich, gelb", "head and shoulders, pointing at the viewer, excited, plain bright yellow background, studio lighting, subject on the right side, empty space on the left"],
+  ["Nachdenklich, Fragezeichen", "thinking, hand on chin, looking up at a floating glowing question mark, plain teal background, subject on the right side"],
+  ["Überrascht mit Mikro", "close-up, surprised, holding a podcast microphone, vivid orange and blue background, sharp focus"],
+  ["Zwischen zwei Grafikkarten", "wide-eyed, standing between two graphics cards, one red and one green, dramatic studio light, dark background"],
 ];
-$("#vorschlaege").innerHTML = IDEEN.map((t) => `<button type="button">${esc(t.split(",")[0])}</button>`).join("");
-$$("#vorschlaege button").forEach((b, k) => b.onclick = () => $("#thumb-form").idee.value = IDEEN[k]);
+$("#vorschlaege").innerHTML = IDEEN.map(([t]) => `<button type="button">${esc(t)}</button>`).join("");
+$$("#vorschlaege button").forEach((b, k) => b.onclick = () => $("#thumb-form").idee.value = IDEEN[k][1]);
 $("#thumb-form").staerke.oninput = (e) => e.target.nextElementSibling.value = (+e.target.value).toFixed(2);
 
 $("#thumb-form").onsubmit = async (e) => {
