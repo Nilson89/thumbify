@@ -52,8 +52,8 @@ if "%TORCH%"=="rocm" (
 uv pip install --python .venv\Scripts\python.exe -e . || goto :fail
 rem pruefen, dass kein anderes Paket ein PyTorch ohne GPU-Unterstuetzung nachgezogen hat
 set "ROCM_SDK_TARGET_FAMILY=custom"
-.venv\Scripts\python.exe -c "import torch; print('  PyTorch', torch.__version__, '- Grafikkarte:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NICHT GEFUNDEN')"
-.venv\Scripts\python.exe -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)" || echo  [WARNUNG] PyTorch sieht keine Grafikkarte. Treiber pruefen; ohne Karte laeuft thumbify nicht.
+.venv\Scripts\python.exe -c "import torch; print('  PyTorch', torch.__version__)"
+.venv\Scripts\python.exe -m thumbify.geraet
 
 rem --- Modelle ------------------------------------------------------
 echo.

@@ -11,6 +11,11 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--kein-browser", action="store_true")
     a = ap.parse_args()
+    from . import geraet
+
+    karte = geraet.apply()  # vor allem anderen: Prozessorgrafik ausblenden
+    if karte:
+        print(f"thumbify rechnet auf: {karte['name']} ({karte['gb']} GB)")
     if not a.kein_browser:
         webbrowser.open(f"http://{a.host}:{a.port}")
     run(a.host, a.port)
