@@ -11,6 +11,8 @@ rem  Einfach doppelklicken. Erneut ausfuehren = Update.
 rem ===================================================================
 
 cd /d "%~dp0"
+rem Paket-Cache neben thumbify statt im Benutzerprofil (C: ist oft voll; gleiche Platte erlaubt Hardlinks)
+if not defined UV_CACHE_DIR set "UV_CACHE_DIR=%~dp0.cache\uv"
 echo.
 echo  =============================================
 echo   thumbify Installation

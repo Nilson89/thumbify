@@ -14,6 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(os.environ.get("THUMBIFY_DATA", REPO / "data")).resolve()
+# Hugging-Face-Cache (Downloads, Tokenizer) im Datenordner statt im Benutzerprofil auf C:.
+# Muss gesetzt sein, bevor huggingface_hub oder transformers importiert werden; Unterprozesse erben es.
+os.environ.setdefault("HF_HOME", str(DATA / "cache" / "huggingface"))
 
 MODELS = DATA / "models"
 SETS = DATA / "sets"

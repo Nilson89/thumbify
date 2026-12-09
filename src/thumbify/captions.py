@@ -42,11 +42,11 @@ def main() -> None:
     ap.add_argument("--nur-fehlende", action="store_true", help="vorhandene .txt nicht überschreiben")
     a = ap.parse_args()
 
+    from . import config  # setzt HF_HOME, daher vor transformers
     import torch
     from PIL import Image
     from transformers import AutoProcessor
 
-    from . import config
     from .facecheck import IMAGE_EXT, load_rgb
 
     if (config.MUSUBI / "src").exists():

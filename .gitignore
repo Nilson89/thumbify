@@ -9,3 +9,4 @@ output/
 config/local.yaml
 *.safetensors
 thumbify.cmd
+.cache/

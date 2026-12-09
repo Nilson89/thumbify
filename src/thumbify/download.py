@@ -7,6 +7,7 @@ Alle Modelle sind frei nutzbar, auch kommerziell:
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import urllib.request
@@ -52,11 +53,16 @@ def main() -> int:
         print(f"- {dst.name} (von {repo})")
         p = Path(hf_hub_download(repo, file, local_dir=config.MODELS / ".hf"))
         p.replace(dst)
-    # Prozessor-Einstellungen für die Bildbeschreibungen (wenige kB)
+    # Kleine Dateien, die sonst erst beim ersten Einsatz geladen würden (landen in HF_HOME im Datenordner):
+    # Prozessor für die Bildbeschreibungen, Tokenizer und Prozessor für musubi-tuner
     from huggingface_hub import snapshot_download
 
     snapshot_download("Qwen/Qwen2.5-VL-7B-Instruct", allow_patterns=["*.json", "*.txt", "merges.txt", "vocab.json"])
+    snapshot_download("Qwen/Qwen-Image", allow_patterns=["tokenizer/*"])
+    snapshot_download("Qwen/Qwen-Image-Edit", allow_patterns=["processor/*"])
     shutil.rmtree(config.MODELS / ".hf", ignore_errors=True)
+    # Zwischenspeicher der großen Downloads (Xet-Blöcke) wird nicht mehr gebraucht
+    shutil.rmtree(Path(os.environ["HF_HOME"]) / "xet", ignore_errors=True)
     print("Fertig.")
     return 0
 
