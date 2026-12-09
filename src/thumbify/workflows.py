@@ -313,11 +313,59 @@ def thumb_job(lora: str, idea: str, variants: int, mode: str, seed: int | None, 
         m["bilder"] = [i.name for i in imgs]
         m["dauer_s"] = round(time.time() - (job.started or time.time()))
         _write(out / "thumb.json", m)
+        try:
+            check_thumbs(tid)
+        except Exception as exc:  # der Check darf die Bilder nie verhindern
+            job.log(f"Thumbnail-Check fehlgeschlagen: {exc}")
         job.result = {"thumb": tid}
 
     return Job(kind="thumbnail", title=f"{variants} Varianten: {idea[:40]}",
                steps=[Step("Bilder erzeugen", cmd=musubi.generate_cmd(pf, out, loras), parse=musubi.parse_generate)],
                on_done=done)
+
+
+def check_thumbs(tid: str) -> dict:
+    """Thumbnail-Check für alle Bilder eines Auftrags (läuft ohne Grafikkarte, gut 0,2 s pro Bild)."""
+    from . import thumbcheck
+
+    d = config.THUMBS / tid
+    m = _json(d / "thumb.json")
+    if not m:
+        raise FileNotFoundError(tid)
+    fm = FaceModels()
+    ref = None
+    try:
+        ref = thumbcheck.reference_embedding(lora_dir(m["lora"]) / "trainingsbilder", fm)
+    except Exception:
+        pass
+    m["checks"] = {b: thumbcheck.check(d / b, fm, ref) for b in m.get("bilder", [])}
+    _write(d / "thumb.json", m)
+    return m["checks"]
+
+
+def check_upload(filename: str, data: bytes, lora: str | None = None) -> dict:
+    """Prüft ein eigenes, fertiges Thumbnail (zum Beispiel ein bereits hochgeladenes)."""
+    from . import thumbcheck
+
+    ext = Path(filename).suffix.lower()
+    if ext not in IMAGE_EXT:
+        raise ValueError("Bitte ein Bild hochladen (JPG, PNG oder WEBP)")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    d = config.DATA / "checks"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{stamp}_{re.sub(r'[^A-Za-z0-9_.-]', '_', Path(filename).stem)[:40]}{ext}"
+    f.write_bytes(data)
+    fm = FaceModels()
+    ref = thumbcheck.reference_embedding(lora_dir(lora) / "trainingsbilder", fm) if lora else None
+    r = thumbcheck.check(f, fm, ref, fertig=True)
+    r["datei"] = f"checks/{f.name}"
+    _write(f.with_suffix(".json"), r)
+    return r
+
+
+def list_checks() -> list[dict]:
+    d = config.DATA / "checks"
+    return [_json(f) for f in sorted(d.glob("*.json"), reverse=True)] if d.exists() else []
 
 
 def list_thumbs() -> list[dict]:

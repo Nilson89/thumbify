@@ -197,6 +197,24 @@ def thumb(body: Thumb):
     return get_queue().submit(job).public()
 
 
+@app.post("/api/thumbs/{tid}/pruefen")
+async def thumb_check(tid: str):
+    if not wf.NAME_RE.match(tid):
+        raise ValueError("unbekannter Auftrag")
+    return await run_in_threadpool(wf.check_thumbs, tid)
+
+
+@app.post("/api/thumbcheck")
+async def own_check(bild: UploadFile = File(...), lora: str = Form("")):
+    data = await bild.read()
+    return await run_in_threadpool(wf.check_upload, bild.filename or "thumbnail.jpg", data, lora or None)
+
+
+@app.get("/api/thumbcheck")
+def own_checks():
+    return wf.list_checks()
+
+
 @app.get("/api/thumbs")
 def thumbs():
     return wf.list_thumbs()

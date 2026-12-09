@@ -2,14 +2,15 @@
 
 Lokales Tool, das aus deinen Fotos ein eigenes KI-Bildmodell (Gesichts-LoRA) trainiert und damit YouTube-Thumbnails erzeugt. Alles läuft auf deinem PC, nichts geht in die Cloud.
 
-Status: im Aufbau.
+Status: im Aufbau (Beta).
 
-## Geplante Funktionen
+## Funktionen
 
 - Fotos hochladen, die KI bewertet das Set und sagt, was fehlt (Schärfe, Gesichtsgröße, Vielfalt bei Kleidung, Hintergrund und Blickwinkel)
 - Bildbeschreibungen automatisch per KI
 - Training mit Fortschrittsanzeige und Zwischenständen, mehrere LoRAs unter eigenem Namen
 - Thumbnail-Bereich mit Varianten, schnelle Vorschau und finale Qualität
+- Thumbnail-Check: zeigt typische Muster guter Thumbnails und schlägt Verbesserungen vor
 
 ## Voraussetzungen
 
@@ -20,3 +21,18 @@ Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700). Modell
 `install.bat` doppelklicken. Das Skript installiert bei Bedarf Git und uv (per winget), richtet Python mit dem passenden PyTorch für deine Grafikkarte ein und lädt die Modelle (ca. 60 GB). Danach startest du thumbify mit `thumbify.cmd`, die Oberfläche öffnet sich unter http://127.0.0.1:7860. Ein erneuter Doppelklick auf `install.bat` aktualisiert.
 
 Bei mehreren Grafikkarten nimmt das Skript die mit mindestens 30 GB Grafikspeicher (Prozessorgrafik zählt nicht). Ist das nicht eindeutig, fragt es nach. Mit `set THUMBIFY_GPU=gfx1201` (AMD) oder `set THUMBIFY_GPU=cuda` (NVIDIA) vor dem Start lässt sich die Wahl erzwingen.
+
+## Thumbnail-Check
+
+Jedes erzeugte Bild wird automatisch geprüft (ohne Grafikkarte, Bruchteile einer Sekunde). Du kannst auch eigene, fertige Thumbnails hochladen. Der Check misst Muster, die viele erfolgreiche Thumbnails gemeinsam haben:
+
+- Gesicht gut erkennbar (auch in einer Mini-Ansicht) und nur ein klarer Blickfang
+- Gesicht scharf und hell genug, auf Wunsch: Ähnlichkeit zu deinen Trainingsfotos
+- Motiv hebt sich vom Hintergrund ab, kräftiger Kontrast und kräftige Farben
+- nicht zu dunkel für den Dark Mode und nicht zu hell für den Light Mode
+- ruhiger Hintergrund und Platz für Text
+- kein Gesicht unten rechts, wo YouTube die Videolänge einblendet
+
+Zu jedem Hinweis gibt es einen Vorschlag, oft als englischen Prompt-Baustein, den du mit einem Klick in deine Idee übernimmst.
+
+**Wichtig:** Es gibt kein Richtig oder Falsch. Die Muster funktionieren in vielen Nischen, aber nicht in allen (ein Tutorial mit Screenshot kann ohne Gesicht besser laufen). Der Check gibt deshalb keine Note, sondern zeigt, welche Muster ein Bild erfüllt. Was bei deinem Publikum funktioniert, zeigt am Ende nur ein Test, zum Beispiel der A/B-Test in YouTube Studio („Test & Compare“). Ob Gesichtsausdruck und Aussage zum Video passen, kann der Check nicht messen.

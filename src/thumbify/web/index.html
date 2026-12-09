@@ -110,12 +110,39 @@
           <button>Erzeugen</button>
         </form>
       </aside>
-      <div class="inhalt"><div id="thumb-galerie"></div></div>
+      <div class="inhalt">
+        <div class="karte eigen-check">
+          <div class="kopf" style="margin:0">
+            <div><h3 style="margin:0">Thumbnail-Check</h3>
+              <p class="klein">Jedes erzeugte Bild wird automatisch geprüft. Du kannst auch ein eigenes, fertiges Thumbnail prüfen lassen.</p></div>
+            <label class="knopf zweit">Eigenes Thumbnail prüfen<input id="eigen-upload" type="file" accept="image/*" hidden></label>
+          </div>
+          <div id="eigen-liste" class="eigen-liste"></div>
+        </div>
+        <div id="thumb-galerie"></div>
+      </div>
     </div>
   </section>
 </main>
 
 <footer id="jobs"></footer>
+<div id="check" class="check-panel" hidden>
+  <div class="check-box">
+    <button class="zweit check-zu" title="Schließen">×</button>
+    <div class="check-bild">
+      <img id="check-img" alt="">
+      <h3>So wirkt es klein</h3>
+      <p class="klein">Etwa so klein erscheinen Thumbnails in der Vorschlagsliste neben einem Video, einmal im Dark und einmal im Light Mode.</p>
+      <div class="mini-reihe"><div class="mini dunkel"><img id="check-mini1" alt=""></div><div class="mini hell"><img id="check-mini2" alt=""></div></div>
+      <div id="check-aktionen" class="zeile"></div>
+    </div>
+    <div class="check-text">
+      <h2 id="check-titel"></h2>
+      <p class="hinweis-box">Kein Richtig oder Falsch: Der Check zeigt Muster, die viele erfolgreiche Thumbnails gemeinsam haben. Was in deiner Nische funktioniert, zeigt am Ende nur ein Test, zum Beispiel der A/B-Test in YouTube Studio („Test &amp; Compare“).</p>
+      <ul id="check-muster" class="muster"></ul>
+    </div>
+  </div>
+</div>
 <div id="gross" class="gross" hidden><img alt=""><div class="gross-info"></div></div>
 <script src="/static/app.js"></script>
 </body>

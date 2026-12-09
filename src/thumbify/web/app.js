@@ -255,9 +255,65 @@ async function ladeThumbs() {
   $("#thumb-galerie").innerHTML = ts.map((t) => `
     <div class="thumb-gruppe">
       <p class="klein"><b>${esc(t.idee)}</b> · ${esc(t.lora)} · ${t.modus === "final" ? "Final" : "Vorschau"} · ${t.erstellt}${t.dauer_s ? ` · ${t.dauer_s} s` : ""}</p>
-      <div class="galerie">${t.bilder.map((b, k) => `<div class="bild"><img src="${media(`thumbs/${t.id}/${b}`)}" loading="lazy" data-gross data-info="Seed ${t.seeds[k] ?? ""}"><a href="${media(`thumbs/${t.id}/${b}`)}" download>Speichern</a></div>`).join("")}</div>
+      <div class="galerie">${t.bilder.map((b, k) => `<div class="bild"><img src="${media(`thumbs/${t.id}/${b}`)}" loading="lazy" data-gross data-info="Seed ${t.seeds[k] ?? ""}">
+        ${t.checks?.[b] ? musterKnopf(t.checks[b], `data-thumb="${esc(t.id)}" data-bild="${esc(b)}" data-k="${k}"`) : ""}
+        <a href="${media(`thumbs/${t.id}/${b}`)}" download>Speichern</a></div>`).join("")}</div>
     </div>`).join("") || `<div class="leer">Noch keine Thumbnails.</div>`;
+  $$("[data-thumb]").forEach((el) => el.onclick = () => {
+    const t = ts.find((x) => x.id === el.dataset.thumb);
+    zeigeCheck(t.checks[el.dataset.bild], media(`thumbs/${t.id}/${el.dataset.bild}`), { thumb: t, seed: t.seeds[+el.dataset.k] });
+  });
+  ladeEigene();
 }
+
+// ---------------------------------------------------------------- Thumbnail-Check
+function musterKnopf(c, attr) {
+  const farbe = c.erfuellt === c.gesamt ? "gruen" : c.erfuellt >= c.gesamt - 2 ? "gelb" : "rot";
+  return `<button class="muster-knopf" ${attr} title="Thumbnail-Check öffnen"><span class="punkt ${farbe}"></span>${c.erfuellt}/${c.gesamt} Muster</button>`;
+}
+
+function zeigeCheck(c, src, ctx = {}) {
+  $("#check-img").src = src; $("#check-mini1").src = src; $("#check-mini2").src = src;
+  $("#check-titel").textContent = `${c.erfuellt} von ${c.gesamt} typischen Mustern erfüllt`;
+  const icon = { passt: "✓", hinweis: "!", info: "i" };
+  $("#check-muster").innerHTML = c.muster.map((m) => `
+    <li class="${m.status}"><span class="icon">${icon[m.status]}</span>
+      <div><b>${esc(m.titel)}</b><span class="wert">${esc(m.wert)}</span>
+        <div class="tipp">${esc(m.tipp)}</div>
+        ${ctx.thumb ? (m.bausteine || []).map((p) => `<button class="baustein" data-baustein="${esc(p)}">„${esc(p)}“ in die Idee übernehmen</button>`).join("") : ""}
+      </div></li>`).join("");
+  $("#check-aktionen").innerHTML = ctx.thumb ? `<button class="zweit" id="check-seed">Idee und Seed ${ctx.seed} übernehmen</button>` : "";
+  if (ctx.thumb) {
+    const f = $("#thumb-form");
+    const uebernehmen = () => { f.idee.value = ctx.thumb.idee; f.seed.value = ctx.seed; f.lora.value = ctx.thumb.lora; };
+    $("#check-seed").onclick = () => { uebernehmen(); $("#check").hidden = true; f.idee.focus(); };
+    $$("[data-baustein]").forEach((b) => b.onclick = () => {
+      if (!f.idee.value.includes(ctx.thumb.idee.trim())) uebernehmen();
+      if (!f.idee.value.includes(b.dataset.baustein)) f.idee.value = f.idee.value.trim().replace(/,$/, "") + ", " + b.dataset.baustein;
+      b.disabled = true; b.textContent = "übernommen";
+    });
+  }
+  $("#check").hidden = false;
+}
+$("#check").addEventListener("click", (e) => { if (e.target.id === "check" || e.target.closest(".check-zu")) $("#check").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("#check").hidden = true; $("#gross").hidden = true; } });
+
+async function ladeEigene() {
+  const cs = await api("/api/thumbcheck").catch(() => []);
+  $("#eigen-liste").innerHTML = cs.slice(0, 8).map((c, k) => `
+    <div class="eigen" data-eigen="${k}"><img src="${media(c.datei)}" loading="lazy">${musterKnopf(c, "")}</div>`).join("");
+  $$("[data-eigen]").forEach((el) => el.onclick = () => { const c = cs[+el.dataset.eigen]; zeigeCheck(c, media(c.datei)); });
+}
+
+$("#eigen-upload").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append("bild", f);
+  fd.append("lora", $("#thumb-lora").value || "");
+  try { const c = await api("/api/thumbcheck", { method: "POST", body: fd }); await ladeEigene(); zeigeCheck(c, media(c.datei)); } catch (x) { zeige(x); }
+  e.target.value = "";
+};
 
 // ---------------------------------------------------------------- Großansicht
 document.addEventListener("click", (e) => {
