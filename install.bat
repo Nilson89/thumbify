@@ -22,8 +22,10 @@ echo.
 pause
 
 where winget >nul 2>&1 || (echo  [FEHLER] winget fehlt. Installiere den "App-Installer" aus dem Microsoft Store. & goto :fail)
+call :ensure git Git.Git "Git" || goto :fail
 call :ensure uv astral-sh.uv "uv" || goto :fail
 call :refreshpath
+where git >nul 2>&1 || (echo  [FEHLER] Git ist installiert, aber noch nicht im PATH. Fenster schliessen und neu starten. & goto :fail)
 where uv >nul 2>&1 || (echo  [FEHLER] uv ist installiert, aber noch nicht im PATH. Fenster schliessen und neu starten. & goto :fail)
 
 rem --- Grafikkarte erkennen ------------------------------------------
@@ -33,6 +35,7 @@ if "%TORCH%"=="none" (
     goto :fail
 )
 echo  Grafikkarte: %GPUNAME%
+if not "%GPUGB%"=="0" if %GPUGB% LSS 30 echo  [WARNUNG] Die Karte hat nur %GPUGB% GB Grafikspeicher. thumbify braucht 32 GB, Training und Thumbnails werden scheitern oder sehr langsam.
 
 rem --- Python-Umgebung ----------------------------------------------
 echo.
@@ -45,6 +48,10 @@ if "%TORCH%"=="rocm" (
     uv pip install --python .venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cu128 torch torchvision || goto :fail
 )
 uv pip install --python .venv\Scripts\python.exe -e . || goto :fail
+rem pruefen, dass kein anderes Paket ein PyTorch ohne GPU-Unterstuetzung nachgezogen hat
+set "ROCM_SDK_TARGET_FAMILY=custom"
+.venv\Scripts\python.exe -c "import torch; print('  PyTorch', torch.__version__, '- Grafikkarte:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NICHT GEFUNDEN')"
+.venv\Scripts\python.exe -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)" || echo  [WARNUNG] PyTorch sieht keine Grafikkarte. Treiber pruefen; ohne Karte laeuft thumbify nicht.
 
 rem --- Modelle ------------------------------------------------------
 echo.
@@ -64,14 +71,16 @@ pause
 exit /b 0
 
 :gpukind
-set "TORCH=none" & set "GFX=" & set "GPUNAME="
-where nvidia-smi >nul 2>&1 && (
-    set "TORCH=cuda"
-    for /f "usebackq delims=" %%G in (`nvidia-smi --query-gpu=name --format=csv^,noheader`) do set "GPUNAME=%%G"
-    exit /b 0
-)
-for /f "usebackq tokens=1,* delims=|" %%A in (`powershell -NoProfile -Command "$n=(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'Radeon' } | Select-Object -First 1).Name; $g=switch -regex ($n) { 'R9700|RX 907' {'gfx1201'} 'RX 906' {'gfx1200'} 'RX 79|W79|W78' {'gfx1100'} 'RX 78|RX 77|W77' {'gfx1101'} default {''} }; \"$g|$n\""`) do (set "GFX=%%A" & set "GPUNAME=%%B")
-if defined GFX set "TORCH=rocm"
+rem Auswahl in tools\gpu-wahl.ps1 (ignoriert Prozessorgrafik, fragt bei mehreren passenden Karten nach)
+set "TORCH=none" & set "GFX=" & set "GPUNAME=" & set "GPUGB=0"
+set "GPUFILE=%TEMP%\thumbify-gpu.txt"
+del "%GPUFILE%" >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\gpu-wahl.ps1" -Out "%GPUFILE%"
+if not exist "%GPUFILE%" exit /b 0
+for /f "usebackq tokens=1-4 delims=|" %%A in ("%GPUFILE%") do (set "TORCH=%%A" & set "GFX=%%B" & set "GPUNAME=%%C" & set "GPUGB=%%D")
+del "%GPUFILE%" >nul 2>&1
+if "%GFX%"=="-" set "GFX="
+if "%GPUNAME%"=="-" set "GPUNAME="
 exit /b 0
 
 :ensure
