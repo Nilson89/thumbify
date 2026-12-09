@@ -35,4 +35,6 @@ Jedes erzeugte Bild wird automatisch geprüft (ohne Grafikkarte, Bruchteile eine
 
 Zu jedem Hinweis gibt es einen Vorschlag, oft als englischen Prompt-Baustein, den du mit einem Klick in deine Idee übernimmst.
 
+KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thumbnails. Der Knopf „Aufhellen und schärfen“ legt deshalb eine nachbearbeitete Kopie neben das Bild (Tonwerte spreizen, aufhellen, Farben etwas kräftiger, leicht nachschärfen). Das Original bleibt unverändert. Text, Pfeile und Zuschnitt machst du danach wie gewohnt in deinem Bildprogramm.
+
 **Wichtig:** Es gibt kein Richtig oder Falsch. Die Muster funktionieren in vielen Nischen, aber nicht in allen (ein Tutorial mit Screenshot kann ohne Gesicht besser laufen). Der Check gibt deshalb keine Note, sondern zeigt, welche Muster ein Bild erfüllt. Was bei deinem Publikum funktioniert, zeigt am Ende nur ein Test, zum Beispiel der A/B-Test in YouTube Studio („Test & Compare“). Ob Gesichtsausdruck und Aussage zum Video passen, kann der Check nicht messen.
