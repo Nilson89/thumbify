@@ -32,6 +32,7 @@ TEXT_ENCODER = MODELS / "qwen_2.5_vl_7b.safetensors"
 LIGHTNING = MODELS / "Qwen-Image-2512-Lightning-8steps-V1.0-bf16.safetensors"
 YUNET = MODELS / "face_detection_yunet_2023mar.onnx"
 SFACE = MODELS / "face_recognition_sface_2021dec.onnx"
+TEXTFINDER = MODELS / "text_detection_en_ppocrv3_2023may.onnx"
 
 PYTHON = Path(sys.executable)
 

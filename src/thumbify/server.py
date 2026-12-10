@@ -55,7 +55,8 @@ def media(path: str):
 @app.get("/api/status")
 def status():
     files = {"Bildmodell": config.DIT, "VAE": config.VAE, "Text-Encoder": config.TEXT_ENCODER,
-             "Lightning": config.LIGHTNING, "Gesichtserkennung": config.YUNET, "Gesichtsmerkmale": config.SFACE}
+             "Lightning": config.LIGHTNING, "Gesichtserkennung": config.YUNET, "Gesichtsmerkmale": config.SFACE,
+             "Texterkennung": config.TEXTFINDER}
     return {"gpu": gpu.state(), "modelle": {k: v.exists() for k, v in files.items()},
             "musubi": musubi.SRC().exists(), "daten": str(config.DATA)}
 

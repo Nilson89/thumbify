@@ -277,7 +277,8 @@ function zeigeCheck(c, src, ctx = {}) {
   $("#check-img").src = src; $("#check-mini1").src = src; $("#check-mini2").src = src;
   $("#check-titel").textContent = `${c.erfuellt} von ${c.gesamt} typischen Mustern erfüllt`;
   const icon = { passt: "✓", hinweis: "!", info: "i" };
-  $("#check-muster").innerHTML = c.muster.map((m) => `
+  const rang = { hinweis: 0, passt: 1, info: 2 };  // Hinweise zuerst
+  $("#check-muster").innerHTML = [...c.muster].sort((a, b) => rang[a.status] - rang[b.status]).map((m) => `
     <li class="${m.status}"><span class="icon">${icon[m.status]}</span>
       <div><b>${esc(m.titel)}</b><span class="wert">${esc(m.wert)}</span>
         <div class="tipp">${esc(m.tipp)}</div>

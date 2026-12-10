@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from . import textfinder
 from .facecheck import FaceModels, load_rgb
 
 # Arbeitsgröße 16:9 und die kleinste Ansicht auf YouTube (Vorschläge neben dem Video, Desktop)
@@ -35,6 +36,12 @@ BRIGHT_MIN, BRIGHT_MAX = 0.22, 0.80   # mittlere Helligkeit
 FACE_BRIGHT_MIN = 0.30     # Gesicht nicht im Dunkeln
 CLUTTER_MAX = 0.11         # Kantendichte im Hintergrund
 CALM_ZONE = 0.05           # Kantendichte, ab der eine Zone als ruhig gilt (Platz für Text)
+# Text: nach Lesbarkeit festgelegt, nicht an vorhandenen Thumbnails kalibriert
+TEXT_MIN_PX = 7            # Buchstabenhöhe der größten Schrift in der kleinsten Ansicht
+TEXT_READ_PX = 4           # kleinere Schrift (Screenshots, Aufdrucke) zählt nicht als Thumbnail-Text
+TEXT_MAX_CHARS = 30        # grob 5 bis 6 Wörter
+TEXT_FACE = 0.12           # verdeckter Anteil des Gesichts
+DAUER = (0.80, 0.84)       # ab hier (x, y) liegt in kleinen Ansichten die Videolänge
 SIMILAR_MIN = 0.36         # SFace: ab hier dieselbe Person
 
 
@@ -137,6 +144,20 @@ def measure(path: Path, fm: FaceModels | None = None, reference: np.ndarray | No
         m["ecke_gesicht"] = fx + fw > 0.80 and fy + fh > 0.84
     else:
         m["ecke_gesicht"] = False
+    texte = textfinder.finde(bgr)
+    if texte is not None:
+        gross = [t for t in texte if t.hoehe * SMALL[1] >= TEXT_READ_PX]
+        m["text_px"] = round(gross[0].hoehe * SMALL[1], 1) if gross else 0.0
+        m["text_zeichen"] = round(sum(t.zeichen for t in gross))
+        m["text_ecke"] = any(t.box[2] > DAUER[0] + 0.02 and t.box[3] > DAUER[1] + 0.02 for t in gross)
+        m["text_gesicht"] = 0.0
+        if faces and gross:
+            fx, fy, fw, fh = m["gesicht_box"]
+            maske = np.zeros((H, W), np.uint8)
+            for t in gross:
+                cv2.fillPoly(maske, [(t.ecken * [W, H]).astype(np.int32)], 1)
+            teil = maske[int(max(0, fy) * H):int((fy + fh) * H), int(max(0, fx) * W):int((fx + fw) * W)]
+            m["text_gesicht"] = float(teil.mean()) if teil.size else 0.0
     return m
 
 
@@ -202,13 +223,41 @@ def evaluate(m: dict, fertig: bool = False) -> list[Muster]:
     out.append(Muster("ecke", "Gesicht nicht unten rechts", not corner_hit, "Gesicht in der Ecke" if corner_hit else "frei",
                       "Unten rechts blendet YouTube die Videolänge ein und verdeckt einen Teil des Gesichts. Motiv etwas höher oder zur Mitte rücken."
                       if corner_hit else "Die Videolängen-Anzeige unten rechts verdeckt kein Gesicht. Text oder Produktdetails dort trotzdem vermeiden."))
-    if not fertig:
-        out.append(Muster("schrift", "Schrift im Bild", None, "selbst prüfen",
-                          "Schrift, die das Modell ins Bild malt (Monitor, Schild, Shirt), ist oft fehlerhaft. "
-                          "Text lieber nicht in die Idee schreiben und später selbst setzen."))
+    out += _text_muster(m, fertig)
     out.append(Muster("emotion", "Ausdruck und Aussage", None, "selbst prüfen",
                       "Nicht messbar: Passt der Gesichtsausdruck zur Aussage des Videos? Ergänzt das Bild den Titel, statt ihn zu wiederholen?"))
     return out
+
+
+def _text_muster(m: dict, fertig: bool) -> list[Muster]:
+    if not fertig:
+        if "text_px" not in m:
+            return []
+        da = m["text_px"] > 0
+        return [Muster("schrift", "Keine KI-Schrift im Bild", not da, "Schrift erkannt" if da else "keine Schrift",
+                       "Das Modell hat Schrift ins Bild gemalt (Monitor, Schild, Shirt). Die ist oft Kauderwelsch. "
+                       "Anderen Seed probieren und Text lieber selbst setzen (Knopf „Text“)." if da else
+                       "Keine größere Schrift vom Modell. Eigenen Text setzt du mit dem Knopf „Text“.")]
+    if "text_px" not in m:
+        return [Muster("text", "Text", None, "nicht geprüft", "Das Modell für die Texterkennung fehlt. install.bat noch einmal ausführen.")]
+    if not m["text_px"]:
+        return [Muster("text", "Text", None, "kein größerer Text erkannt",
+                       "Ohne Text kann gut funktionieren, wenn das Bild allein neugierig macht. Wenn du Text willst: wenige große Wörter.")]
+    px, n = m["text_px"], m["text_zeichen"]
+    return [
+        Muster("text_gross", "Text groß genug", px >= TEXT_MIN_PX, f"größte Schrift {px:.0f} px hoch in der kleinsten Ansicht",
+               "Selbst die größte Schrift ist in der Vorschlagsliste kaum lesbar. Weniger Wörter, dafür deutlich größer."
+               if px < TEXT_MIN_PX else "Die größte Schrift bleibt auch klein lesbar."),
+        Muster("text_menge", "Wenig Text", n <= TEXT_MAX_CHARS, f"etwa {n} Zeichen",
+               "Viel Text für einen kurzen Blick. Auf die zwei, drei wichtigsten Wörter kürzen, der Rest steht im Titel."
+               if n > TEXT_MAX_CHARS else "Der Text ist schnell erfasst."),
+        Muster("text_ecke", "Text nicht unter der Videolänge", not m["text_ecke"], "Text unten rechts" if m["text_ecke"] else "frei",
+               "Unten rechts blendet YouTube die Videolänge ein und verdeckt dort Text. Nach links oder oben schieben."
+               if m["text_ecke"] else "Die Videolänge verdeckt keinen Text."),
+        Muster("text_gesicht", "Text verdeckt das Gesicht nicht", m["text_gesicht"] <= TEXT_FACE, f"{round(m['text_gesicht'] * 100)} % des Gesichts",
+               "Text liegt über dem Gesicht. Gesicht und Ausdruck frei lassen, Text daneben setzen."
+               if m["text_gesicht"] > TEXT_FACE else "Das Gesicht ist frei."),
+    ]
 
 
 def check(path: Path, fm: FaceModels | None = None, reference: np.ndarray | None = None, fertig: bool = False) -> dict:

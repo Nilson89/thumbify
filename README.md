@@ -39,6 +39,8 @@ Jedes erzeugte Bild wird automatisch geprüft (ohne Grafikkarte, Bruchteile eine
 - nicht zu dunkel für den Dark Mode und nicht zu hell für den Light Mode
 - ruhiger Hintergrund und Platz für Text
 - kein Gesicht unten rechts, wo YouTube die Videolänge einblendet
+- Text (bei fertigen Thumbnails): groß genug, nicht zu viel, nicht unter der Videolänge und nicht über dem Gesicht
+- keine KI-Schrift im Bild (bei erzeugten Rohbildern)
 
 Zu jedem Hinweis gibt es einen Vorschlag, oft als englischen Prompt-Baustein, den du mit einem Klick in deine Idee übernimmst.
 

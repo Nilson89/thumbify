@@ -3,7 +3,7 @@
 Alle Modelle sind frei nutzbar, auch kommerziell:
 - Qwen-Image-2512 (Apache 2.0), aufgeteilt von Comfy-Org
 - Qwen-Image-2512-Lightning von lightx2v (Apache 2.0), für die schnelle Vorschau
-- OpenCV YuNet und SFace (MIT / Apache 2.0) für den Set-Check
+- OpenCV YuNet und SFace (MIT / Apache 2.0) für den Set-Check, PP-OCRv3 (Apache 2.0) für Text im Thumbnail-Check
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ OPENCV = [
      config.YUNET),
     ("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
      config.SFACE),
+    ("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx",
+     config.TEXTFINDER),
 ]
 
 
