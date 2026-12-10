@@ -149,6 +149,7 @@ def measure(path: Path, fm: FaceModels | None = None, reference: np.ndarray | No
         gross = [t for t in texte if t.hoehe * SMALL[1] >= TEXT_READ_PX]
         m["text_px"] = round(gross[0].hoehe * SMALL[1], 1) if gross else 0.0
         m["text_zeichen"] = round(sum(t.zeichen for t in gross))
+        m["text_wort"] = any(t.zeichen >= 3 for t in gross)
         m["text_ecke"] = any(t.box[2] > DAUER[0] + 0.02 and t.box[3] > DAUER[1] + 0.02 for t in gross)
         m["text_gesicht"] = 0.0
         if faces and gross:
@@ -233,7 +234,7 @@ def _text_muster(m: dict, fertig: bool) -> list[Muster]:
     if not fertig:
         if "text_px" not in m:
             return []
-        da = m["text_px"] > 0
+        da = m["text_wort"]  # einzelne Zeichen (z. B. ein gewünschtes Fragezeichen) zählen nicht
         return [Muster("schrift", "Keine KI-Schrift im Bild", not da, "Schrift erkannt" if da else "keine Schrift",
                        "Das Modell hat Schrift ins Bild gemalt (Monitor, Schild, Shirt). Die ist oft Kauderwelsch. "
                        "Anderen Seed probieren und Text lieber selbst setzen (Knopf „Text“)." if da else
