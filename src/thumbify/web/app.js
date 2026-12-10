@@ -234,7 +234,6 @@ const IDEEN = [
   ["Zeigt auf dich, gelb", "head and shoulders, pointing at the viewer, excited, plain bright yellow background, studio lighting, subject on the right side, empty space on the left"],
   ["Nachdenklich, Fragezeichen", "thinking, hand on chin, looking up at a floating glowing question mark, plain teal background, subject on the right side"],
   ["Überrascht mit Mikro", "close-up, surprised, holding a podcast microphone, vivid orange and blue background, sharp focus"],
-  ["Zwischen zwei Grafikkarten", "wide-eyed, standing between two graphics cards, one red and one green, dramatic studio light, dark background"],
 ];
 $("#vorschlaege").innerHTML = IDEEN.map(([t]) => `<button type="button">${esc(t)}</button>`).join("");
 $$("#vorschlaege button").forEach((b, k) => b.onclick = () => $("#thumb-form").idee.value = IDEEN[k][1]);
