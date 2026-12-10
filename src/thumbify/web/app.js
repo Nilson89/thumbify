@@ -251,17 +251,19 @@ $("#thumb-form").onsubmit = async (e) => {
 
 async function ladeThumbs() {
   const ts = await api("/api/thumbs");
+  const url = (t, b) => media(`thumbs/${t.id}/${b}`) + (t.texte?.[b] ? `?v=${t.texte[b].stand}` : "");
   $("#thumb-galerie").innerHTML = ts.map((t) => `
     <div class="thumb-gruppe">
       <p class="klein"><b>${esc(t.idee)}</b> · ${esc(t.lora)} · ${t.modus === "final" ? "Final" : "Vorschau"} · ${t.erstellt}${t.dauer_s ? ` · ${t.dauer_s} s` : ""}</p>
-      <div class="galerie">${t.bilder.map((b, k) => `<div class="bild"><img src="${media(`thumbs/${t.id}/${b}`)}" loading="lazy" data-gross data-info="Seed ${t.seeds[k] ?? ""}">
+      <div class="galerie">${t.bilder.map((b, k) => `<div class="bild"><img src="${url(t, b)}" loading="lazy" data-gross data-info="Seed ${t.seeds[k] ?? ""}">
         ${t.checks?.[b] ? musterKnopf(t.checks[b], `data-thumb="${esc(t.id)}" data-bild="${esc(b)}" data-k="${k}"`) : ""}
-        <a href="${media(`thumbs/${t.id}/${b}`)}" download>Speichern</a></div>`).join("")}</div>
+        <div class="bild-knoepfe"><button data-text="${esc(t.id)}" data-bild="${esc(b)}">${t.texte?.[b] ? "Text bearbeiten" : "Text"}</button><a href="${url(t, b)}" download="${esc(b)}">Speichern</a></div></div>`).join("")}</div>
     </div>`).join("") || `<div class="leer">Noch keine Thumbnails.</div>`;
   $$("[data-thumb]").forEach((el) => el.onclick = () => {
     const t = ts.find((x) => x.id === el.dataset.thumb);
-    zeigeCheck(t.checks[el.dataset.bild], media(`thumbs/${t.id}/${el.dataset.bild}`), { thumb: t, seed: t.seeds[+el.dataset.k], bild: el.dataset.bild });
+    zeigeCheck(t.checks[el.dataset.bild], url(t, el.dataset.bild), { thumb: t, seed: t.seeds[+el.dataset.k], bild: el.dataset.bild });
   });
+  $$("[data-text]").forEach((el) => el.onclick = () => oeffneText(ts.find((x) => x.id === el.dataset.text), el.dataset.bild));
   ladeEigene();
 }
 
@@ -281,7 +283,7 @@ function zeigeCheck(c, src, ctx = {}) {
         <div class="tipp">${esc(m.tipp)}</div>
         ${ctx.thumb ? (m.bausteine || []).map((p) => `<button class="baustein" data-baustein="${esc(p)}">„${esc(p)}“ in die Idee übernehmen</button>`).join("") : ""}
       </div></li>`).join("");
-  const kopie = ctx.bild && !ctx.bild.includes("_aufbereitet");
+  const kopie = ctx.bild && !ctx.bild.includes("_aufbereitet") && !ctx.thumb.texte?.[ctx.bild];
   $("#check-aktionen").innerHTML = ctx.thumb ? `<button class="zweit" id="check-seed">Idee und Seed ${ctx.seed} übernehmen</button>` +
     (kopie ? `<button class="zweit" id="check-auf" title="Hellt auf, spreizt den Kontrast, macht Farben etwas kräftiger und schärft leicht nach. Das Original bleibt.">Aufhellen und schärfen (als Kopie)</button>` : "") : "";
   if (kopie) $("#check-auf").onclick = async (e) => {

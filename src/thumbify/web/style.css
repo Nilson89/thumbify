@@ -62,7 +62,7 @@ label.check input { width: auto; }
 .captions-karte { margin-bottom: 4px; }
 .pille { background: var(--linie); padding: 4px 10px; border-radius: 99px; font-size: 13px; }
 .kennzahlen { display: flex; gap: 26px; margin: 12px 0; flex-wrap: wrap; }
-canvas { width: 100%; height: 160px; background: #14161a; border-radius: 8px; }
+#loss { width: 100%; height: 160px; background: #14161a; border-radius: 8px; }
 .stand { margin-top: 16px; }
 .stand-kopf { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .stand-kopf .wert { font-size: 20px; font-weight: 800; }
@@ -113,3 +113,23 @@ footer { position: fixed; left: 0; right: 0; bottom: 0; background: #121418; bor
 .muster .passt .tipp { color: var(--leise); }
 .baustein { background: var(--linie); color: var(--text); font-weight: 400; font-size: 12px; padding: 3px 8px; margin: 4px 4px 0 0; }
 @media (max-width: 900px) { .check-box { grid-template-columns: 1fr; } }
+
+/* Text-Editor */
+.galerie .bild-knoepfe { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 6px; }
+.galerie .bild-knoepfe a { position: static; }
+.galerie .bild-knoepfe button { background: var(--akzent); padding: 4px 9px; border-radius: 6px; font-size: 12px; }
+.text-editor { position: fixed; inset: 0; background: var(--bg); z-index: 22; display: grid; grid-template-columns: 1fr 360px; gap: 20px; padding: 20px; }
+.text-buehne { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+#text-canvas { max-width: 100%; max-height: calc(100vh - 190px); border-radius: 8px; cursor: move; touch-action: none; outline: none; }
+.text-unten { display: flex; gap: 16px; align-items: center; width: 100%; max-width: 1100px; min-height: 122px; }
+#text-mini { width: 168px; display: block; border-radius: 6px; }
+.text-leiste { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.text-leiste > * { flex: none; } .text-leiste .kopf { margin: 0; }
+.text-leiste label { display: block; } .text-leiste label.check { display: flex; flex-direction: row; color: var(--text); }
+.text-leiste output { color: var(--text); float: right; }
+.text-leiste input[type=range] { padding: 0; accent-color: var(--akzent); }
+.text-leiste input[type=color] { height: 38px; padding: 3px; cursor: pointer; }
+.text-leiste select[size] { margin-top: 4px; padding: 4px; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ebene-knoepfe { display: flex; gap: 4px; } .ebene-knoepfe button { padding: 2px 8px; font-size: 12px; }
+.text-speichern { border-top: 1px solid var(--linie); padding-top: 12px; }

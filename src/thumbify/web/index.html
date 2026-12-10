@@ -143,7 +143,39 @@
     </div>
   </div>
 </div>
+<div id="text-editor" class="text-editor" hidden>
+  <div class="text-buehne">
+    <canvas id="text-canvas" tabindex="0"></canvas>
+    <div class="text-unten">
+      <div class="mini dunkel"><canvas id="text-mini"></canvas></div>
+      <div><p class="klein">Ziehen verschiebt den Text, das orange Quadrat ändert die Größe, Pfeiltasten schieben fein. Links siehst du das Bild so klein wie in der Vorschlagsliste. Die „12:34“ unten rechts ist nur eine Hilfe und wird nicht gespeichert.</p>
+        <ul id="text-hinweise" class="hinweise"></ul><p id="text-schrift-fehlt" class="hinweise"></p></div>
+    </div>
+  </div>
+  <aside class="karte text-leiste">
+    <div class="kopf"><h2>Text</h2><button type="button" id="text-zu" class="zweit" title="Schließen">×</button></div>
+    <ul id="text-ebenen" class="liste"></ul>
+    <button type="button" id="text-neu" class="zweit">+ Textebene</button>
+    <form id="text-form" class="stapel">
+      <textarea name="text" rows="2" aria-label="Text"></textarea>
+      <label>Schriftart <input id="text-suche" type="search" placeholder="Schrift suchen …"><select name="familie" size="6"></select></label>
+      <label>Schnitt <select name="schnitt"></select></label>
+      <div class="zwei"><label>Farbe <input name="farbe" type="color"></label>
+        <label>Ausrichtung <select name="ausrichtung"><option value="left">links</option><option value="center">mittig</option><option value="right">rechts</option></select></label></div>
+      <label>Größe <output data-fuer="groesse" data-einheit=" px"></output><input name="groesse" type="range" min="20" max="600" step="1"></label>
+      <label>Zeilenabstand <output data-fuer="zeilen" data-einheit=""></output><input name="zeilen" type="range" min="0.7" max="1.8" step="0.05"></label>
+      <label>Drehung <output data-fuer="drehung" data-einheit="°"></output><input name="drehung" type="range" min="-45" max="45" step="1"></label>
+      <label class="check"><input name="rand" type="checkbox"> Rand um die Schrift</label>
+      <div id="rand-felder" class="zwei"><label>Farbe <input name="randFarbe" type="color"></label><label>Breite <output data-fuer="randBreite" data-einheit=" px"></output><input name="randBreite" type="range" min="1" max="40" step="1"></label></div>
+      <label class="check"><input name="box" type="checkbox"> Box hinter dem Text</label>
+      <div id="box-felder" class="zwei"><label>Farbe <input name="boxFarbe" type="color"></label><label>Deckkraft <output data-fuer="boxDeckung" data-einheit=" %"></output><input name="boxDeckung" type="range" min="10" max="100" step="5"></label><label>Abstand <output data-fuer="boxAbstand" data-einheit=" px"></output><input name="boxAbstand" type="range" min="0" max="120" step="1"></label><label>Ecken <output data-fuer="boxRadius" data-einheit=" px"></output><input name="boxRadius" type="range" min="0" max="120" step="1"></label></div>
+    </form>
+    <div class="stapel text-speichern"><button type="button" id="text-speichern">Speichern</button><button type="button" id="text-variante" class="zweit">Als neue Variante speichern</button>
+      <p class="klein">Das Bild ohne Text bleibt erhalten. Den Text kannst du später weiter bearbeiten.</p></div>
+  </aside>
+</div>
 <div id="gross" class="gross" hidden><img alt=""><div class="gross-info"></div></div>
 <script src="/static/app.js"></script>
+<script src="/static/text.js"></script>
 </body>
 </html>

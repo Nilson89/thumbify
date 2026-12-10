@@ -1,15 +1,16 @@
 """Lokale Weboberfläche (http://127.0.0.1:7860)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, gpu, musubi, workflows as wf
+from . import config, gpu, musubi, schriften, workflows as wf
 from .jobs import get_queue
 
 WEB = Path(__file__).parent / "web"
@@ -213,6 +214,26 @@ async def thumb_enhance(tid: str, body: Bild):
     if not wf.NAME_RE.match(tid):
         raise ValueError("unbekannter Auftrag")
     return await run_in_threadpool(wf.enhance_thumb, tid, Path(body.bild).name)
+
+
+@app.get("/api/schriften")
+def fonts():
+    return schriften.liste()
+
+
+@app.get("/api/schriften/{sid}")
+def font_file(sid: str):
+    return Response(schriften.datei(sid), media_type="font/sfnt", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.post("/api/thumbs/{tid}/text")
+async def thumb_text(tid: str, png: UploadFile = File(...), basis: str = Form(...), ebenen: str = Form(...), ziel: str = Form("")):
+    if not wf.NAME_RE.match(tid):
+        raise ValueError("unbekannter Auftrag")
+    daten = json.loads(ebenen)
+    if not isinstance(daten, list) or not all(isinstance(e, dict) for e in daten):
+        raise ValueError("Textebenen nicht lesbar")
+    return await run_in_threadpool(wf.save_text, tid, Path(basis).name, daten, await png.read(), Path(ziel).name if ziel else None)
 
 
 @app.post("/api/thumbcheck")

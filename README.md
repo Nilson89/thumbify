@@ -10,6 +10,7 @@ Status: im Aufbau (Beta).
 - Bildbeschreibungen automatisch per KI
 - Training mit Fortschrittsanzeige und Zwischenständen, mehrere LoRAs unter eigenem Namen
 - Thumbnail-Bereich mit Varianten, schnelle Vorschau und finale Qualität
+- Text-Editor: Textebenen mit deinen installierten Schriften, Rand und Box
 - Thumbnail-Check: zeigt typische Muster guter Thumbnails und schlägt Verbesserungen vor
 
 ## Voraussetzungen
@@ -21,6 +22,12 @@ Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700). Modell
 `install.bat` doppelklicken. Das Skript installiert bei Bedarf Git und uv (per winget), richtet Python mit dem passenden PyTorch für deine Grafikkarte ein und lädt die Modelle (ca. 60 GB). Danach startest du thumbify mit `thumbify.cmd`, die Oberfläche öffnet sich unter http://127.0.0.1:7860. Ein erneuter Doppelklick auf `install.bat` aktualisiert.
 
 Bei mehreren Grafikkarten nimmt das Skript die mit mindestens 30 GB Grafikspeicher (Prozessorgrafik zählt nicht). Ist das nicht eindeutig, fragt es nach. Mit `set THUMBIFY_GPU=gfx1201` (AMD) oder `set THUMBIFY_GPU=cuda` (NVIDIA) vor dem Start lässt sich die Wahl erzwingen.
+
+## Text auf dem Thumbnail
+
+Der Knopf „Text“ an jedem Bild öffnet den Text-Editor. Du kannst mehrere Textebenen anlegen und mit der Maus verschieben. Pro Ebene wählst du Schriftart (alle auf dem PC installierten Schriften), Schnitt, Größe, Farbe, Ausrichtung, Zeilenabstand und Drehung, dazu einen Rand um die Schrift und eine Box dahinter. Eine Mini-Ansicht zeigt, ob der Text auch klein lesbar bleibt.
+
+Gespeichert wird eine Kopie, das Bild ohne Text bleibt erhalten. Der Text bleibt bearbeitbar, und mit „Als neue Variante speichern“ legst du mehrere Fassungen für einen A/B-Test an.
 
 ## Thumbnail-Check
 
@@ -35,6 +42,6 @@ Jedes erzeugte Bild wird automatisch geprüft (ohne Grafikkarte, Bruchteile eine
 
 Zu jedem Hinweis gibt es einen Vorschlag, oft als englischen Prompt-Baustein, den du mit einem Klick in deine Idee übernimmst.
 
-KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thumbnails. Der Knopf „Aufhellen und schärfen“ legt deshalb eine nachbearbeitete Kopie neben das Bild (Tonwerte spreizen, aufhellen, Farben etwas kräftiger, leicht nachschärfen). Das Original bleibt unverändert. Text, Pfeile und Zuschnitt machst du danach wie gewohnt in deinem Bildprogramm.
+KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thumbnails. Der Knopf „Aufhellen und schärfen“ legt deshalb eine nachbearbeitete Kopie neben das Bild (Tonwerte spreizen, aufhellen, Farben etwas kräftiger, leicht nachschärfen). Das Original bleibt unverändert. Text setzt du danach direkt in thumbify, Pfeile und Zuschnitt wie gewohnt in deinem Bildprogramm.
 
 **Wichtig:** Es gibt kein Richtig oder Falsch. Die Muster funktionieren in vielen Nischen, aber nicht in allen (ein Tutorial mit Screenshot kann ohne Gesicht besser laufen). Der Check gibt deshalb keine Note, sondern zeigt, welche Muster ein Bild erfüllt. Was bei deinem Publikum funktioniert, zeigt am Ende nur ein Test, zum Beispiel der A/B-Test in YouTube Studio („Test & Compare“). Ob Gesichtsausdruck und Aussage zum Video passen, kann der Check nicht messen.

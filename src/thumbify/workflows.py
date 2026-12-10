@@ -1,6 +1,7 @@
 """Foto-Sets, LoRAs und Thumbnails: legt Ordner an und baut die Jobs für die Warteschlange."""
 from __future__ import annotations
 
+import io
 import json
 import random
 import re
@@ -9,9 +10,11 @@ import sys
 import time
 from pathlib import Path
 
+from PIL import Image
+
 from . import config, musubi
 from .facecheck import IMAGE_EXT, FaceModels, autocrop, check_set, similarity
-from .jobs import Job, Step
+from .jobs import Job, Step, get_queue
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$")
 
@@ -177,12 +180,17 @@ def lora_file(name: str) -> Path:
 
 def train_job(lora: str, set_name: str, settings: config.Settings) -> Job:
     d = lora_dir(lora)
+    titel = f"LoRA {lora} trainieren"
     if (d / "lora.json").exists():
-        raise ValueError(f"Ein LoRA namens {lora} gibt es schon")
+        aktiv = any(j["title"] == titel and j["status"] in ("laeuft", "wartet") for j in get_queue().list())
+        if aktiv or any(d.glob("*.safetensors")):
+            raise ValueError(f"Ein LoRA namens {lora} gibt es schon")
     sd = set_dir(set_name)
     meta_set = _json(sd / "set.json", {})
     if not meta_set.get("trigger"):
         raise ValueError("Für das Set fehlen noch die Bildbeschreibungen (Triggerwort)")
+    if d.exists() and not any(d.glob("*.safetensors")):
+        shutil.rmtree(d)  # Rest eines Trainings, das vor dem ersten Zwischenstand abgebrochen ist
     file_stem = re.sub(r"[^A-Za-z0-9_-]", "_", lora)
     d.mkdir(parents=True)
     # Kopie der Trainingsdaten, damit spätere Änderungen am Set das LoRA nicht verändern
@@ -209,7 +217,7 @@ def train_job(lora: str, set_name: str, settings: config.Settings) -> Job:
         m["dauer_min"] = round((time.time() - (job.started or time.time())) / 60)
         _write(d / "lora.json", m)
 
-    return Job(kind="training", title=f"LoRA {lora} trainieren", steps=steps, on_done=done)
+    return Job(kind="training", title=titel, steps=steps, on_done=done)
 
 
 def _checkpoints(d: Path, stem: str) -> list[tuple[int, Path]]:
@@ -338,7 +346,8 @@ def check_thumbs(tid: str) -> dict:
         ref = thumbcheck.reference_embedding(lora_dir(m["lora"]) / "trainingsbilder", fm)
     except Exception:
         pass
-    m["checks"] = {b: thumbcheck.check(d / b, fm, ref) for b in m.get("bilder", [])}
+    texte = m.get("texte", {})  # Bilder mit Text gelten als fertig, dann entfällt „Platz für Text“
+    m["checks"] = {b: thumbcheck.check(d / b, fm, ref, fertig=b in texte) for b in m.get("bilder", [])}
     _write(d / "thumb.json", m)
     return m["checks"]
 
@@ -361,6 +370,42 @@ def enhance_thumb(tid: str, bild: str) -> dict:
         _write(d / "thumb.json", m)
     checks = check_thumbs(tid)
     return {"bild": neu, "check": checks[neu]}
+
+
+def save_text(tid: str, basis: str, ebenen: list, png: bytes, ziel: str | None = None) -> dict:
+    """Speichert ein Thumbnail mit Text als Kopie neben dem Bild. Die Textebenen bleiben in thumb.json bearbeitbar.
+    ``ziel``: vorhandene Textfassung überschreiben, sonst entsteht eine neue."""
+    d = config.THUMBS / tid
+    m = _json(d / "thumb.json")
+    if not m or basis not in m.get("bilder", []):
+        raise FileNotFoundError(basis)
+    texte = m.setdefault("texte", {})
+    if basis in texte:
+        raise ValueError("Text kommt immer auf das Bild ohne Text")
+    if ziel and texte.get(ziel, {}).get("basis") != basis:
+        raise FileNotFoundError(ziel)
+    try:
+        with Image.open(io.BytesIO(png)) as neu, Image.open(d / basis) as alt:
+            ok = neu.format == "PNG" and neu.size == alt.size
+            neu.load()
+    except Exception as exc:
+        raise ValueError("Das Bild mit Text ist beschädigt") from exc
+    if not ok:
+        raise ValueError("Das Bild mit Text passt nicht zum Original")
+    if not ziel:
+        n = 1
+        while (d / (ziel := f"{Path(basis).stem}_text{n}.png")).exists():
+            n += 1
+        k = m["bilder"].index(basis)
+        while k + 1 < len(m["bilder"]) and texte.get(m["bilder"][k + 1], {}).get("basis") == basis:
+            k += 1  # hinter die schon vorhandenen Textfassungen
+        m["bilder"].insert(k + 1, ziel)
+        if k < len(m.get("seeds", [])):
+            m["seeds"].insert(k + 1, m["seeds"][k])
+    (d / ziel).write_bytes(png)
+    texte[ziel] = {"basis": basis, "ebenen": ebenen, "stand": time.time_ns() // 1_000_000}
+    _write(d / "thumb.json", m)
+    return {"bild": ziel, "check": check_thumbs(tid)[ziel], "stand": texte[ziel]["stand"]}
 
 
 def check_upload(filename: str, data: bytes, lora: str | None = None) -> dict:
