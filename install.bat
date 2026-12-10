@@ -45,7 +45,7 @@ echo  [1/3] Python-Umgebung einrichten ...
 if not exist ".venv\Scripts\python.exe" uv venv --python 3.12 .venv || goto :fail
 if "%TORCH%"=="rocm" (
     rem AMDs PyTorch mit ROCm fuer Windows, passend zur GPU-Familie
-    uv pip install --python .venv\Scripts\python.exe --index-url https://stable.repo.amd.com/rocm/whl-next/ "torch[device-%GFX%]" || goto :fail
+    uv pip install --python .venv\Scripts\python.exe --index-url https://stable.repo.amd.com/rocm/whl-next/ "torch[device-%GFX%]" torchvision || goto :fail
 ) else (
     uv pip install --python .venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cu128 torch torchvision || goto :fail
 )
@@ -54,6 +54,8 @@ rem pruefen, dass kein anderes Paket ein PyTorch ohne GPU-Unterstuetzung nachgez
 set "ROCM_SDK_TARGET_FAMILY=custom"
 .venv\Scripts\python.exe -c "import torch; print('  PyTorch', torch.__version__)"
 .venv\Scripts\python.exe -m thumbify.geraet
+rem Training einmal laden: findet fehlende oder unpassende Pakete jetzt statt erst beim ersten Training
+.venv\Scripts\python.exe -c "import torchvision, musubi_tuner.hv_train_network; print('  Training bereit, torchvision', torchvision.__version__)" || (echo  [FEHLER] Das Trainingsmodul laesst sich nicht laden. & goto :fail)
 
 rem --- Modelle ------------------------------------------------------
 echo.
