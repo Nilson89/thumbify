@@ -186,7 +186,7 @@ def evaluate(m: dict, fertig: bool = False) -> list[Muster]:
                           f"Helligkeit im Gesicht {round(m['gesicht_helligkeit'] * 100)} %",
                           "Das Gesicht liegt im Dunkeln. \"bright key light on the face\" ergänzen."
                           if m["gesicht_helligkeit"] < FACE_BRIGHT_MIN else "Das Gesicht ist hell genug, auch im Dark Mode."))
-        if "aehnlichkeit" in m:
+        if "aehnlichkeit" in m and m.get("text_gesicht", 0) <= TEXT_FACE:  # verdeckt: nicht vergleichbar
             a = m["aehnlichkeit"]
             out.append(Muster("aehnlichkeit", "Sieht aus wie du", a >= SIMILAR_MIN, f"Ähnlichkeit {a:.2f}",
                               "Das Gesicht ähnelt dir kaum. Anderen Seed probieren oder die Stärke des LoRA erhöhen."
