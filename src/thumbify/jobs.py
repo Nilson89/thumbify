@@ -31,7 +31,7 @@ class Step:
 class Job:
     kind: str
     title: str
-    id: str = field(default_factory=lambda: time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4])
+    id: str = field(default_factory=lambda: time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:12])
     status: str = "wartet"  # wartet, laeuft, fertig, fehler, abgebrochen
     step: str = ""
     progress: float = 0.0
