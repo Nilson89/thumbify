@@ -5,12 +5,24 @@ title thumbify Installation
 
 rem ===================================================================
 rem  thumbify - Installation fuer Windows 10/11
-rem  Installiert Git und uv (per winget), richtet Python mit PyTorch fuer
-rem  deine Grafikkarte ein und laedt die KI-Modelle (ca. 60 GB).
-rem  Einfach doppelklicken. Erneut ausfuehren = Update.
+rem  Installiert Git und uv (per winget), holt thumbify von GitHub, richtet
+rem  Python mit PyTorch fuer deine Grafikkarte ein und laedt die KI-Modelle
+rem  (ca. 60 GB). Diese eine Datei reicht, einfach doppelklicken.
+rem  Erneut ausfuehren = Update.
 rem ===================================================================
 
+set "REPO=https://github.com/Nilson89/thumbify.git"
+if not exist "%~dp0pyproject.toml" goto :holen
+
+rem --- Laeuft im thumbify-Ordner --------------------------------------
 cd /d "%~dp0"
+rem Erst den neuesten Stand holen, dann die neue install.bat starten. Alles in einem Block:
+rem Windows liest .bat-Dateien waehrend der Ausfuehrung von der Platte, und Git ersetzt diese hier.
+if /i not "%~1"=="__weiter" if exist ".git" (
+    call :refreshpath
+    git pull --ff-only || echo  [WARNUNG] Update von GitHub nicht moeglich, es geht mit dem vorhandenen Stand weiter.
+    call "%~f0" __weiter && exit /b 0 || exit /b 1
+)
 rem Paket-Cache neben thumbify statt im Benutzerprofil (C: ist oft voll; gleiche Platte erlaubt Hardlinks)
 if not defined UV_CACHE_DIR set "UV_CACHE_DIR=%~dp0.cache\uv"
 echo.
@@ -20,8 +32,9 @@ echo  =============================================
 echo.
 echo  Benoetigt: Grafikkarte mit 32 GB Grafikspeicher, 32 GB RAM,
 echo  etwa 80 GB freien Speicher und eine Internetverbindung.
+echo  Ordner: %CD%
 echo.
-pause
+if /i not "%~2"=="__ohnepause" pause
 
 where winget >nul 2>&1 || (echo  [FEHLER] winget fehlt. Installiere den "App-Installer" aus dem Microsoft Store. & goto :fail)
 call :ensure git Git.Git "Git" || goto :fail
@@ -68,11 +81,48 @@ rem --- Startdatei ---------------------------------------------------
 >> "thumbify.cmd" echo "%%~dp0.venv\Scripts\python.exe" -m thumbify %%*
 
 echo.
-echo  [3/3] Fertig. Starte thumbify mit Doppelklick auf thumbify.cmd
+echo  [3/3] Fertig. Starte thumbify mit Doppelklick auf thumbify.cmd in diesem Ordner:
+echo  %CD%
 echo  Die Oberflaeche oeffnet sich im Browser unter http://127.0.0.1:7860
 echo.
 pause
 exit /b 0
+
+rem ===================================================================
+:holen
+rem Einzeln heruntergeladen: thumbify erst von GitHub holen
+echo.
+echo  =============================================
+echo   thumbify Installation
+echo  =============================================
+echo.
+echo  Das Skript installiert Git und uv, holt thumbify von GitHub
+echo  und laedt die KI-Modelle (ca. 60 GB).
+echo.
+rem Schon installiert? Dann dort aktualisieren, sonst das Laufwerk mit dem meisten Platz vorschlagen
+set "TARGET=C:\thumbify"
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "$l=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object FreeSpace -Descending); $v=$l | Where-Object { Test-Path ($_.DeviceID+'\thumbify\.git') } | Select-Object -First 1; if(-not $v){$v=$l[0]}; $v.DeviceID+'\thumbify'"`) do set "TARGET=%%D"
+echo  Wohin soll thumbify? Es braucht etwa 80 GB Platz.
+echo  Enter = %TARGET%
+set /p "TARGET=  Ordner: "
+set "TARGET=%TARGET:"=%"
+echo.
+where winget >nul 2>&1 || (echo  [FEHLER] winget fehlt. Installiere den "App-Installer" aus dem Microsoft Store. & goto :fail)
+call :ensure git Git.Git "Git" || goto :fail
+call :refreshpath
+where git >nul 2>&1 || (echo  [FEHLER] Git ist installiert, aber noch nicht im PATH. Fenster schliessen und neu starten. & goto :fail)
+if exist "%TARGET%\.git" (
+    echo  thumbify ist schon da, hole Updates ...
+    git -C "%TARGET%" pull --ff-only || goto :fail
+) else (
+    if exist "%TARGET%\" (
+        echo  [FEHLER] "%TARGET%" gibt es schon, ist aber kein thumbify-Ordner. Bitte einen neuen Ordner angeben.
+        goto :fail
+    )
+    git clone "%REPO%" "%TARGET%" || goto :fail
+)
+if not exist "%TARGET%\install.bat" (echo  [FEHLER] In "%TARGET%" fehlt die install.bat. & goto :fail)
+call "%TARGET%\install.bat" __weiter __ohnepause && exit /b 0 || exit /b 1
 
 :gpukind
 rem Auswahl in tools\gpu-wahl.ps1 (ignoriert Prozessorgrafik, fragt bei mehreren passenden Karten nach)
@@ -100,5 +150,6 @@ exit /b 0
 :fail
 echo.
 echo  Installation abgebrochen. Die Meldung oben zeigt den Grund.
+echo  install.bat kann einfach noch einmal gestartet werden.
 pause
 exit /b 1

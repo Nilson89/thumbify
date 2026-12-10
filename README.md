@@ -1,6 +1,10 @@
 # thumbify
 
-Lokales Tool, das aus deinen Fotos ein eigenes KI-Bildmodell (Gesichts-LoRA) trainiert und damit YouTube-Thumbnails erzeugt. Alles läuft auf deinem PC, nichts geht in die Cloud.
+Lokales Tool, das aus deinen Fotos ein eigenes KI-Bildmodell (Gesichts-LoRA) trainiert und damit YouTube-Thumbnails erzeugt. Training und Bilderzeugung laufen komplett auf deinem PC, deine Fotos gehen nicht in die Cloud.
+
+> 🇬🇧 Train a face LoRA from your own photos and generate YouTube thumbnails locally on a 32 GB GPU. The interface is German for now.
+
+**[install.bat herunterladen](https://github.com/Nilson89/thumbify/releases/latest/download/install.bat)** (Windows 10/11)
 
 Status: im Aufbau (Beta).
 
@@ -16,11 +20,13 @@ Status: im Aufbau (Beta).
 
 ## Voraussetzungen
 
-Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700). Modell: Qwen-Image-2512 (Apache 2.0).
+Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700 und NVIDIA GeForce RTX 5090), 32 GB RAM und etwa 80 GB freier Speicher. Modell: Qwen-Image-2512 (Apache 2.0).
 
 ## Installation (Windows 10/11)
 
-`install.bat` doppelklicken. Das Skript installiert bei Bedarf Git und uv (per winget), richtet Python mit dem passenden PyTorch für deine Grafikkarte ein und lädt die Modelle (ca. 60 GB). Danach startest du thumbify mit `thumbify.cmd`, die Oberfläche öffnet sich unter http://127.0.0.1:7860. Ein erneuter Doppelklick auf `install.bat` aktualisiert.
+[install.bat](https://github.com/Nilson89/thumbify/releases/latest/download/install.bat) herunterladen und doppelklicken, mehr brauchst du nicht. Das Skript fragt nach dem Zielordner, installiert bei Bedarf Git und uv (per winget), holt thumbify von GitHub, richtet Python mit dem passenden PyTorch für deine Grafikkarte ein und lädt die Modelle (ca. 60 GB). Warnt Windows vor der heruntergeladenen Datei, kannst du sie vorher im Editor ansehen: Es ist ein lesbares Skript.
+
+Danach startest du thumbify mit `thumbify.cmd` im Zielordner, die Oberfläche öffnet sich unter http://127.0.0.1:7860. **Update:** `install.bat` noch einmal starten. Deine Fotos, LoRAs und Thumbnails im Ordner `data` bleiben erhalten.
 
 Bei mehreren Grafikkarten nimmt das Skript die mit mindestens 30 GB Grafikspeicher (Prozessorgrafik zählt nicht). Ist das nicht eindeutig, fragt es nach. Mit `set THUMBIFY_GPU=gfx1201` (AMD) oder `set THUMBIFY_GPU=cuda` (NVIDIA) vor dem Start lässt sich die Wahl erzwingen.
 
@@ -54,3 +60,9 @@ KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thum
 Im Thumbnail-Check öffnet „Auf der Startseite ansehen“ eine nachgebaute Videoseite mit deinem Thumbnail an zufälliger Stelle. Mit den Pfeiltasten wechselst du zwischen deinen Fassungen, „Neu mischen“ setzt es an einen anderen Platz.
 
 Vergleichsvideos holst du per Zwischenablage: auf YouTube (Startseite oder Suche) Strg + A und Strg + C, in thumbify unter „Vergleichsvideos …“ Strg + V. thumbify liest daraus nur die Video-Links und lädt öffentliche Thumbnails und Titel von YouTube. Deine Anmeldung und dein eigenes Thumbnail werden nicht übertragen. Ganz ohne Internet geht es mit eigenen Bildern. Die geladenen Thumbnails gehören den jeweiligen Kanälen und sind nur für deinen Vergleich gedacht.
+
+## Bitte beachten
+
+- Trainiere nur mit eigenen Fotos oder mit Fotos von Personen, die zugestimmt haben.
+- thumbify steht unter der MIT-Lizenz. Die Modelle haben eigene Lizenzen: Qwen-Image-2512, Qwen2.5-VL-7B, Lightning, SFace und PP-OCRv3 Apache 2.0, YuNet MIT.
+- thumbify ist ein unabhängiges Projekt und steht in keiner Verbindung zu YouTube.
