@@ -3,7 +3,7 @@
 const STANDARD = { text: "DEIN TEXT", familie: "Impact", schnitt: "Regular", groesse: 170, farbe: "#ffffff", zeilen: 1.05, ausrichtung: "center", drehung: 0,
   rand: true, randFarbe: "#000000", randBreite: 10, box: false, boxFarbe: "#e30613", boxDeckung: 100, boxAbstand: 30, boxRadius: 12 };
 const STIL = Object.keys(STANDARD).filter((k) => k !== "text");
-const ed = { thumb: null, basis: null, ziel: null, img: null, ebenen: [], aktiv: -1, schriften: null, geladen: new Map(), entwuerfe: new Map(), zug: null, lauf: 0 };
+const ed = { thumb: null, basis: null, ziel: null, img: null, ebenen: [], aktiv: -1, schriften: null, geladen: new Map(), entwuerfe: new Map(), zug: null, linien: [], lauf: 0 };
 const leinwand = $("#text-canvas"), mini = $("#text-mini"), tf = $("#text-form");
 
 // ---------------------------------------------------------------- Schriften
@@ -63,6 +63,45 @@ function zeichne(g, auswahl) {
     g.restore();
   });
 }
+// Sichtbarer Umriss einer Ebene im Bild (Box oder Schrift, ohne Rand), auch gedreht
+function umriss(g, e) {
+  const m = masse(g, e), p = e.box ? e.boxAbstand : 0, r = e.drehung * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+  const w = m.b + 2 * p, h = m.h + 2 * p;
+  return { bw: (w * c + h * s) / 2, bh: (w * s + h * c) / 2 };
+}
+// Einrasten beim Verschieben: linke/rechte Kante und Mitte (bzw. oben/unten/Mitte) an anderen Ebenen und an der Bildmitte.
+// Merkt sich die Hilfslinien in ed.linien.
+function einrasten(g, e) {
+  const { width: W, height: H } = g.canvas, nah = 8 * W / leinwand.getBoundingClientRect().width, u = umriss(g, e);
+  const andere = ed.ebenen.filter((a) => a !== e && a.text.trim()).map((a) => ({ a, ...umriss(g, a) }));
+  ed.linien = [];
+  for (const [k, halb, mitte, quer, qHalb, qEnde] of [["x", "bw", W / 2, "y", "bh", H], ["y", "bh", H / 2, "x", "bw", W]]) {
+    const ziele = [{ pos: mitte, art: "mitte", bild: true }];
+    andere.forEach((o) => ziele.push({ pos: o.a[k], art: "mitte", o }, { pos: o.a[k] - o[halb], art: "kante", o }, { pos: o.a[k] + o[halb], art: "kante", o }));
+    let best = null;
+    for (const z of ziele) for (const d of z.art === "mitte" ? [0] : [-u[halb], u[halb]]) {
+      const weg = z.pos - (e[k] + d);
+      if (Math.abs(weg) <= nah && (!best || Math.abs(weg) < Math.abs(best.weg))) best = { weg };
+    }
+    if (!best) continue;
+    e[k] += best.weg;
+    // alle Linien zeigen, die jetzt genau passen
+    for (const z of ziele) if ((z.art === "mitte" ? [0] : [-u[halb], u[halb]]).some((d) => Math.abs(z.pos - (e[k] + d)) < 0.5)) ed.linien.push({ k, quer, qHalb, qEnde, ...z });
+  }
+}
+function zeichneLinien(g) {
+  const e = ed.ebenen[ed.aktiv];
+  if (!e || !ed.linien.length) return;
+  const u = umriss(g, e);
+  g.save(); g.lineWidth = 3;
+  for (const l of ed.linien) {
+    const von = l.bild ? 0 : Math.min(e[l.quer] - u[l.qHalb], l.o.a[l.quer] - l.o[l.qHalb]) - 24, bis = l.bild ? l.qEnde : Math.max(e[l.quer] + u[l.qHalb], l.o.a[l.quer] + l.o[l.qHalb]) + 24;
+    g.strokeStyle = l.bild ? "#ff3df2" : "#22e0ff"; g.beginPath();
+    if (l.k === "x") { g.moveTo(l.pos, von); g.lineTo(l.pos, bis); } else { g.moveTo(von, l.pos); g.lineTo(bis, l.pos); }
+    g.stroke();
+  }
+  g.restore();
+}
 // Anzeige der Videolänge: YouTube legt sie unten rechts über das Bild (nur Hilfe, wird nicht gespeichert)
 const laenge = (W, H) => ({ x: W * 0.885, y: H * 0.885, w: W * 0.1, h: H * 0.085 });
 function aktualisiere() {
@@ -74,6 +113,7 @@ function aktualisiere() {
   const l = laenge(W, H);
   g.fillStyle = "rgba(0,0,0,.75)"; g.beginPath(); g.roundRect(l.x, l.y, l.w, l.h, 10); g.fill();
   g.fillStyle = "#fff"; g.font = `600 ${l.h * 0.62}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("12:34", l.x + l.w / 2, l.y + l.h / 2);
+  zeichneLinien(g);
   hinweise(g, W, H);
 }
 function hinweise(g, W, H) {
@@ -172,11 +212,14 @@ leinwand.onpointerdown = (ev) => {
 leinwand.onpointermove = (ev) => {
   if (!ed.zug) return;
   const p = punkt(ev), e = ed.ebenen[ed.aktiv];
-  if (ed.zug.art === "schieben") { e.x = Math.round(p.x + ed.zug.dx); e.y = Math.round(p.y + ed.zug.dy); }
+  if (ed.zug.art === "schieben") { 
+    e.x = Math.round(p.x + ed.zug.dx); e.y = Math.round(p.y + ed.zug.dy); ed.linien = [];
+    if (!ev.altKey && e.text.trim()) einrasten(leinwand.getContext("2d"), e);
+  }
   else { const q = lokal(e, p); e.groesse = Math.round(Math.max(+tf.groesse.min, Math.min(+tf.groesse.max, ed.zug.groesse * Math.hypot(q.x, q.y) / Math.max(ed.zug.start, 1)))); tf.groesse.value = e.groesse; zeigeWerte(); }
   aktualisiere();
 };
-leinwand.onpointerup = leinwand.onpointercancel = () => { ed.zug = null; };
+leinwand.onpointerup = leinwand.onpointercancel = () => { ed.zug = null; ed.linien = []; aktualisiere(); };
 leinwand.ondblclick = () => { if (ed.aktiv >= 0) { tf.text.focus(); tf.text.select(); } };
 leinwand.onkeydown = (ev) => {
   const e = ed.ebenen[ed.aktiv], s = ev.shiftKey ? 20 : 2, r = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[ev.key];
@@ -190,7 +233,7 @@ async function oeffneText(thumb, bild) {
     ed.schriften ||= await api("/api/schriften");
     const alt = thumb.texte?.[bild], basis = alt ? alt.basis : bild;
     const img = new Image(); img.src = media(`thumbs/${thumb.id}/${basis}`); await img.decode();
-    Object.assign(ed, { thumb, basis, ziel: alt ? bild : null, img, aktiv: -1, zug: null });
+    Object.assign(ed, { thumb, basis, ziel: alt ? bild : null, img, aktiv: -1, zug: null, linien: [] });
     leinwand.width = img.naturalWidth; leinwand.height = img.naturalHeight;
     mini.width = 336; mini.height = Math.round(336 * leinwand.height / leinwand.width);
     // nicht gespeicherte Änderungen aus dieser Sitzung gehen vor
