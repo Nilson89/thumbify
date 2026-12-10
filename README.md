@@ -12,6 +12,7 @@ Status: im Aufbau (Beta).
 - Thumbnail-Bereich mit Varianten, schnelle Vorschau und finale Qualität
 - Text-Editor: Textebenen mit deinen installierten Schriften, Rand und Box
 - Thumbnail-Check: zeigt typische Muster guter Thumbnails und schlägt Verbesserungen vor
+- Startseiten-Ansicht: dein Thumbnail zwischen anderen Videos, am PC, in der Vorschlagsliste und am Handy
 
 ## Voraussetzungen
 
@@ -47,3 +48,9 @@ Zu jedem Hinweis gibt es einen Vorschlag, oft als englischen Prompt-Baustein, de
 KI-Rohbilder sind meist dunkler, flacher und weicher als fertig bearbeitete Thumbnails. Der Knopf „Aufhellen und schärfen“ legt deshalb eine nachbearbeitete Kopie neben das Bild (Tonwerte spreizen, aufhellen, Farben etwas kräftiger, leicht nachschärfen). Das Original bleibt unverändert. Text setzt du danach direkt in thumbify, Pfeile und Zuschnitt wie gewohnt in deinem Bildprogramm.
 
 **Wichtig:** Es gibt kein Richtig oder Falsch. Die Muster funktionieren in vielen Nischen, aber nicht in allen (ein Tutorial mit Screenshot kann ohne Gesicht besser laufen). Der Check gibt deshalb keine Note, sondern zeigt, welche Muster ein Bild erfüllt. Was bei deinem Publikum funktioniert, zeigt am Ende nur ein Test, zum Beispiel der A/B-Test in YouTube Studio („Test & Compare“). Ob Gesichtsausdruck und Aussage zum Video passen, kann der Check nicht messen.
+
+## Startseiten-Ansicht
+
+Im Thumbnail-Check öffnet „Auf der Startseite ansehen“ eine nachgebaute Videoseite mit deinem Thumbnail an zufälliger Stelle. Mit den Pfeiltasten wechselst du zwischen deinen Fassungen, „Neu mischen“ setzt es an einen anderen Platz.
+
+Vergleichsvideos holst du per Zwischenablage: auf YouTube (Startseite oder Suche) Strg + A und Strg + C, in thumbify unter „Vergleichsvideos …“ Strg + V. thumbify liest daraus nur die Video-Links und lädt öffentliche Thumbnails und Titel von YouTube. Deine Anmeldung und dein eigenes Thumbnail werden nicht übertragen. Ganz ohne Internet geht es mit eigenen Bildern. Die geladenen Thumbnails gehören den jeweiligen Kanälen und sind nur für deinen Vergleich gedacht.

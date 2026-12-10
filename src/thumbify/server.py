@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, gpu, musubi, schriften, workflows as wf
+from . import config, gpu, musubi, sammlungen, schriften, workflows as wf
 from .jobs import get_queue
 
 WEB = Path(__file__).parent / "web"
@@ -246,6 +246,39 @@ async def own_check(bild: UploadFile = File(...), lora: str = Form("")):
 @app.get("/api/thumbcheck")
 def own_checks():
     return wf.list_checks()
+
+
+class Sammlung(BaseModel):
+    name: str
+    videos: list[dict]
+
+
+@app.get("/api/sammlungen")
+def collections():
+    return sammlungen.liste()
+
+
+@app.post("/api/sammlungen")
+def add_videos(body: Sammlung):
+    return sammlungen.hinzufuegen(body.name, body.videos)
+
+
+@app.post("/api/sammlungen/{name}/bilder")
+async def add_images(name: str, bilder: list[UploadFile] = File(...)):
+    dateien = [(b.filename or "Bild", await b.read()) for b in bilder]
+    return await run_in_threadpool(sammlungen.bilder, name, dateien)
+
+
+@app.delete("/api/sammlungen/{name}/videos/{vid}")
+def remove_video(name: str, vid: str):
+    sammlungen.entfernen(name, vid)
+    return {"ok": True}
+
+
+@app.delete("/api/sammlungen/{name}")
+def remove_collection(name: str):
+    sammlungen.loeschen(name)
+    return {"ok": True}
 
 
 @app.get("/api/thumbs")

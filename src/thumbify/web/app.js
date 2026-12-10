@@ -11,9 +11,9 @@ const api = async (url, opt = {}) => {
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const media = (p) => "/media/" + p.split("/").map(encodeURIComponent).join("/");
 const zeige = (fehler) => alertBox(fehler.message || fehler);
-function alertBox(text) {
+function alertBox(text, farbe = "rot") {
   const d = document.createElement("div");
-  d.className = "karte"; d.style.cssText = "position:fixed;top:80px;right:24px;z-index:30;border-color:var(--rot);max-width:420px";
+  d.className = "karte"; d.style.cssText = "position:fixed;top:80px;right:24px;z-index:30;max-width:420px"; d.style.borderColor = `var(--${farbe})`;
   d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), 6000);
 }
 
@@ -249,9 +249,9 @@ $("#thumb-form").onsubmit = async (e) => {
   } catch (x) { zeige(x); }
 };
 
+const url = (t, b) => media(`thumbs/${t.id}/${b}`) + (t.texte?.[b] ? `?v=${t.texte[b].stand}` : "");
 async function ladeThumbs() {
   const ts = await api("/api/thumbs");
-  const url = (t, b) => media(`thumbs/${t.id}/${b}`) + (t.texte?.[b] ? `?v=${t.texte[b].stand}` : "");
   $("#thumb-galerie").innerHTML = ts.map((t) => `
     <div class="thumb-gruppe">
       <p class="klein"><b>${esc(t.idee)}</b> · ${esc(t.lora)} · ${t.modus === "final" ? "Final" : "Vorschau"} · ${t.erstellt}${t.dauer_s ? ` · ${t.dauer_s} s` : ""}</p>
@@ -287,6 +287,8 @@ function zeigeCheck(c, src, ctx = {}) {
   const kopie = ctx.bild && !ctx.bild.includes("_aufbereitet") && !ctx.thumb.texte?.[ctx.bild];
   $("#check-aktionen").innerHTML = ctx.thumb ? `<button class="zweit" id="check-seed">Idee und Seed ${ctx.seed} übernehmen</button>` +
     (kopie ? `<button class="zweit" id="check-auf" title="Hellt auf, spreizt den Kontrast, macht Farben etwas kräftiger und schärft leicht nach. Das Original bleibt.">Aufhellen und schärfen (als Kopie)</button>` : "") : "";
+  $("#check-aktionen").insertAdjacentHTML("afterbegin", `<button id="check-umfeld">Auf der Startseite ansehen</button>`);
+  $("#check-umfeld").onclick = () => oeffneUmfeld(src, ctx);
   if (kopie) $("#check-auf").onclick = async (e) => {
     e.target.disabled = true; e.target.textContent = "wird aufbereitet …";
     try {
@@ -314,7 +316,7 @@ async function ladeEigene() {
   const cs = await api("/api/thumbcheck").catch(() => []);
   $("#eigen-liste").innerHTML = cs.slice(0, 8).map((c, k) => `
     <div class="eigen" data-eigen="${k}"><img src="${media(c.datei)}" loading="lazy">${musterKnopf(c, "")}</div>`).join("");
-  $$("[data-eigen]").forEach((el) => el.onclick = () => { const c = cs[+el.dataset.eigen]; zeigeCheck(c, media(c.datei)); });
+  $$("[data-eigen]").forEach((el) => el.onclick = () => { const c = cs[+el.dataset.eigen]; zeigeCheck(c, media(c.datei), { eigene: cs.slice(0, 8).map((x) => media(x.datei)) }); });
 }
 
 $("#eigen-upload").onchange = async (e) => {

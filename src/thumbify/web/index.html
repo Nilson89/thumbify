@@ -174,8 +174,35 @@
       <p class="klein">Das Bild ohne Text bleibt erhalten. Den Text kannst du später weiter bearbeiten.</p></div>
   </aside>
 </div>
+<div id="umfeld" class="umfeld dunkel" hidden>
+  <div class="umfeld-leiste">
+    <select id="u-ansicht" aria-label="Ansicht"><option value="start">Startseite</option><option value="liste">Vorschlagsliste</option><option value="handy">Handy</option></select>
+    <button type="button" id="u-modus" class="zweit"></button>
+    <input id="u-titel" placeholder="Dein Videotitel" aria-label="Dein Videotitel">
+    <input id="u-kanal" placeholder="Dein Kanal" aria-label="Dein Kanal">
+    <span class="u-variante"><button type="button" id="u-zurueck" class="zweit" title="Vorige Fassung (Pfeil links)">‹</button><span id="u-nummer"></span><button type="button" id="u-vor" class="zweit" title="Nächste Fassung (Pfeil rechts)">›</button></span>
+    <button type="button" id="u-mischen">Neu mischen</button>
+    <select id="u-sammlung" aria-label="Vergleichsvideos"></select>
+    <button type="button" id="u-einfuegen" class="zweit">Vergleichsvideos …</button>
+    <button type="button" id="u-zu" class="zweit" title="Schließen">×</button>
+  </div>
+  <div id="u-seite" class="u-seite"></div>
+  <div id="u-dialog" class="u-dialog" hidden><div class="karte">
+    <div class="kopf"><h2>Vergleichsvideos von YouTube holen</h2><button type="button" id="u-dialog-zu" class="zweit" title="Schließen">×</button></div>
+    <ol>
+      <li>Öffne <a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube</a> wie immer. Nimm die Startseite oder eine Suche aus deiner Nische und scrolle ein Stück nach unten.</li>
+      <li>Klicke auf eine freie Stelle der Seite. Dann <kbd>Strg</kbd> + <kbd>A</kbd> und <kbd>Strg</kbd> + <kbd>C</kbd>.</li>
+      <li>Komm hierher zurück und drücke <kbd>Strg</kbd> + <kbd>V</kbd>.</li>
+    </ol>
+    <label class="klein">Name der Sammlung <input id="u-name" maxlength="40" placeholder="z. B. Startseite oder Streaming"></label>
+    <div id="u-ablage" class="u-ablage" tabindex="0">Hier <kbd>Strg</kbd> + <kbd>V</kbd> drücken oder eigene Bilder hineinziehen</div>
+    <p class="klein">thumbify liest nur die Video-Links aus deiner Zwischenablage und lädt dazu öffentliche Thumbnails und Titel von YouTube. Deine Anmeldung bleibt im Browser, dein eigenes Thumbnail auf dem PC.</p>
+    <div id="u-loeschen-zeile" class="zeile"><button type="button" id="u-loeschen" class="zweit">Diese Sammlung löschen</button></div>
+  </div></div>
+</div>
 <div id="gross" class="gross" hidden><img alt=""><div class="gross-info"></div></div>
 <script src="/static/app.js"></script>
 <script src="/static/text.js"></script>
+<script src="/static/umfeld.js"></script>
 </body>
 </html>
