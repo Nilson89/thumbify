@@ -20,7 +20,7 @@ Status: im Aufbau (Beta).
 
 ## Voraussetzungen
 
-Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700 und NVIDIA GeForce RTX 5090), 32 GB RAM und etwa 80 GB freier Speicher. Modell: Qwen-Image-2512 (Apache 2.0).
+Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700), 32 GB RAM und etwa 80 GB freier Speicher. Modell: Qwen-Image-2512 (Apache 2.0).
 
 ## Installation (Windows 10/11)
 
