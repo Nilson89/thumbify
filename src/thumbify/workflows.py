@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import config, musubi
+from . import config, lorakeys, musubi
 from .facecheck import IMAGE_EXT, FaceModels, autocrop, check_set, similarity
 from .jobs import Job, Step, get_queue
 
@@ -296,8 +296,17 @@ def thumb_job(lora: str, idea: str, variants: int, mode: str, seed: int | None, 
     if not meta.get("gewaehlt"):
         raise ValueError("Das LoRA hat noch keinen gewählten Stand")
     w, h = settings.thumb_size
+    prepare: list[Step] = []
     if mode == "vorschau":
-        steps, cfg, loras = settings.preview_steps, 1.0, [(lora_file(lora), lora_strength), (config.LIGHTNING, 1.0)]
+        # musubi findet das Lightning-LoRA nur unter seinen eigenen Schlüsseln (siehe lorakeys). Die umgeschriebene
+        # Datei entsteht einmal, als erster Schritt des Auftrags und nicht hier in der Anfrage der Oberfläche.
+        if not lorakeys.is_current(config.LIGHTNING, config.LIGHTNING_MUSUBI):
+            def rewrite(job: Job) -> None:
+                lorakeys.ensure(config.LIGHTNING, config.LIGHTNING_MUSUBI)
+
+            prepare = [Step("Schnelle Vorschau vorbereiten", func=rewrite, weight=0.02)]
+        steps, cfg, loras = (settings.preview_steps, 1.0,
+                             [(lora_file(lora), lora_strength), (config.LIGHTNING_MUSUBI, 1.0)])
     else:
         steps, cfg, loras = settings.final_steps, settings.final_cfg, [(lora_file(lora), lora_strength)]
     base = seed if seed is not None else random.randint(1, 2 ** 31 - 1)
@@ -328,7 +337,8 @@ def thumb_job(lora: str, idea: str, variants: int, mode: str, seed: int | None, 
         job.result = {"thumb": tid}
 
     return Job(kind="thumbnail", title=f"{variants} Varianten: {idea[:40]}",
-               steps=[Step("Bilder erzeugen", cmd=musubi.generate_cmd(pf, out, loras), parse=musubi.parse_generate)],
+               steps=prepare + [Step("Bilder erzeugen", cmd=musubi.generate_cmd(pf, out, loras),
+                                     parse=musubi.parse_generate)],
                on_done=done)
 
 
