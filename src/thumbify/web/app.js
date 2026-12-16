@@ -40,7 +40,15 @@ async function ladeStatus() {
       $("#gpu-load-txt").textContent = `Auslastung ${g.auslastung ?? "–"} %`;
     }
     const fehlt = Object.entries(s.modelle).filter(([, ok]) => !ok).map(([k]) => k);
-    if (fehlt.length && !state.modellHinweis) { state.modellHinweis = true; alertBox("Es fehlen Modelldateien: " + fehlt.join(", ") + ". Bitte install.bat ausführen."); }
+    const dl = s.download || {};
+    const gb = (n) => (n / 1e9).toFixed(1);
+    if (fehlt.length && dl.laeuft) {
+      // Zahlen zuerst: die Zeile ist schmal und schneidet am Ende ab
+      const text = dl.gesamt > 5e7 ? `Lade Modelle: ${gb(dl.bytes)} / ${gb(dl.gesamt)} GB, ${dl.datei}` : `Lade Modelle: ${dl.datei || "…"}`;
+      $("#gpu-name").textContent = text;
+    }
+    else if (fehlt.length && dl.fehler && dl.aktiv) $("#gpu-name").textContent = `Download wartet (${dl.fehler.slice(0, 40)}), neuer Versuch läuft von selbst`;
+    else if (fehlt.length && !state.modellHinweis) { state.modellHinweis = true; alertBox("Es fehlen Modelldateien: " + fehlt.join(", ") + ". " + (dl.fehler ? dl.fehler + ". " : "") + "Starte thumbify neu oder rufe python -m thumbify.download auf."); }
   } catch (_) { /* Server startet noch */ }
 }
 
