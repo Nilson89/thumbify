@@ -32,6 +32,16 @@ DUPLICATE = 0.95           # Kosinus der Gesichtsmerkmale
 OTHER_PERSON = 0.5         # Kosinus zum Mittel des Sets
 SIDE_VIEW = 0.3            # Nasenversatz relativ zum Augenabstand
 MIN_VARIETY = 0.35         # 1 - mittlere Histogramm-Korrelation
+SMALL_ONLY = 0.02          # nur Gesichter unter 2 % der Bildfläche gefunden: kleiner noch einmal suchen
+
+
+def _iou(a, b) -> float:
+    ax, ay, aw, ah = a[:4]
+    bx, by, bw, bh = b[:4]
+    iw = max(0.0, min(ax + aw, bx + bw) - max(ax, bx))
+    ih = max(0.0, min(ay + ah, by + bh) - max(ay, by))
+    inter = iw * ih
+    return float(inter / (aw * ah + bw * bh - inter + 1e-9))
 
 
 @dataclass
@@ -69,6 +79,31 @@ class FaceModels:
         self.rec = cv2.FaceRecognizerSF.create(str(config.SFACE), "")
 
     def detect(self, bgr: np.ndarray):
+        faces = self._detect_once(bgr)
+        h, w = bgr.shape[:2]
+        if faces and max(f[2] * f[3] for f in faces) >= SMALL_ONLY * w * h:
+            return faces
+        # YuNet übersieht Gesichter, die einen großen Teil des Bildes füllen, und findet dann höchstens ein kleines
+        # im Hintergrund (Plakat hinter einem Selfie). Darum sucht es kleiner noch einmal. Der zweite Durchgang
+        # zählt nur, wenn er ein größeres Gesicht findet, das der erste nicht hatte. Was der erste gefunden hat,
+        # bleibt mit seinen Koordinaten aus der vollen Auflösung erhalten.
+        biggest = max((f[2] * f[3] for f in faces), default=0.0)
+        for side in (800, 640, 400):
+            s = side / max(h, w)
+            if s >= 1:
+                continue
+            small = cv2.resize(bgr, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
+            new = []
+            for f in self._detect_once(small):
+                f = f.copy()
+                f[:14] = f[:14] / s  # Box (4) und fünf Landmarken (10) zurück auf die Originalgröße, der Score bleibt
+                if all(_iou(f, g) < 0.3 for g in faces):
+                    new.append(f)
+            if new and max(f[2] * f[3] for f in new) > biggest:
+                return new + faces
+        return faces
+
+    def _detect_once(self, bgr: np.ndarray):
         h, w = bgr.shape[:2]
         self.det.setInputSize((w, h))
         _, faces = self.det.detect(bgr)
