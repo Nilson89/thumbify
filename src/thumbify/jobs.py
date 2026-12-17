@@ -132,7 +132,10 @@ class Queue:
         self._proc = subprocess.Popen(st.cmd, cwd=str(config.DATA),
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                                       text=True, encoding="utf-8", errors="replace", bufsize=1,
-                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                      # Linux/macOS: eigene Prozessgruppe, damit Abbrechen den Schritt mit seinen
+                                      # Kindprozessen beendet und nicht den Server
+                                      start_new_session=os.name != "nt")
         last_save = 0.0
         buf = ""
         assert self._proc.stdout
@@ -187,7 +190,10 @@ def _kill_tree(pid: int) -> None:
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
     else:
-        os.killpg(os.getpgid(pid), 9)
+        try:
+            os.killpg(os.getpgid(pid), 9)
+        except ProcessLookupError:
+            pass  # der Schritt ist in diesem Moment von selbst zu Ende gegangen
 
 
 QUEUE: Queue | None = None
