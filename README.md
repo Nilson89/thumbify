@@ -61,6 +61,19 @@ Im Thumbnail-Check öffnet „Auf der Startseite ansehen“ eine nachgebaute Vid
 
 Vergleichsvideos holst du per Zwischenablage: auf YouTube (Startseite oder Suche) Strg + A und Strg + C, in thumbify unter „Vergleichsvideos …“ Strg + V. thumbify liest daraus nur die Video-Links und lädt öffentliche Thumbnails und Titel von YouTube. Deine Anmeldung und dein eigenes Thumbnail werden nicht übertragen. Ganz ohne Internet geht es mit eigenen Bildern. Die geladenen Thumbnails gehören den jeweiligen Kanälen und sind nur für deinen Vergleich gedacht.
 
+## Kommandozeile
+
+Alles, was die Oberfläche als Job startet, geht auch im Terminal, zum Beispiel für einen Rechner ohne Browser oder ein Skript. Unter Windows steht `thumbify.cmd` für `python -m thumbify`.
+
+```
+python -m thumbify set nils C:\Fotos\nils
+python -m thumbify captions nils --trigger n1lsn
+python -m thumbify train nils-v1 --set nils --schritte 2000
+python -m thumbify thumbs nils-v1 "shocked expression, pointing at a server rack" -n 4 --modus vorschau
+```
+
+Ein Befehl wartet, bis der Job fertig ist, und zeigt den Fortschritt. Schließe vorher die Oberfläche: Solange sie läuft, startet kein Befehl, weil beide dieselbe Grafikkarte bräuchten. Strg+C bricht den Job ab. Exit-Codes: 0 fertig, 1 fehlgeschlagen, 2 falsche Eingabe, 130 abgebrochen. Alle Optionen zeigt `python -m thumbify train --help`.
+
 ## Bitte beachten
 
 - Trainiere nur mit eigenen Fotos oder mit Fotos von Personen, die zugestimmt haben.
