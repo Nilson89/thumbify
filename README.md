@@ -4,7 +4,7 @@ Lokales Tool, das aus deinen Fotos ein eigenes KI-Bildmodell (Gesichts-LoRA) tra
 
 > 🇬🇧 Train a face LoRA from your own photos and generate YouTube thumbnails locally on a 32 GB GPU. The interface is German for now.
 
-**[install.bat herunterladen](https://github.com/Nilson89/thumbify/releases/latest/download/install.bat)** (Windows 10/11)
+**[install.bat herunterladen](https://github.com/Nilson89/thumbify/releases/latest/download/install.bat)** (Windows 10/11) · [Installation unter Linux](#installation-linux)
 
 Status: im Aufbau (Beta).
 
@@ -29,6 +29,25 @@ Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700), 32 GB 
 Danach startest du thumbify mit `thumbify.cmd` im Zielordner, die Oberfläche öffnet sich unter http://127.0.0.1:7860. **Update:** `install.bat` noch einmal starten. Deine Fotos, LoRAs und Thumbnails im Ordner `data` bleiben erhalten.
 
 Bei mehreren Grafikkarten nimmt das Skript die mit mindestens 30 GB Grafikspeicher (Prozessorgrafik zählt nicht). Ist das nicht eindeutig, fragt es nach. Mit `set THUMBIFY_GPU=gfx1201` (AMD) oder `set THUMBIFY_GPU=cuda` (NVIDIA) vor dem Start lässt sich die Wahl erzwingen.
+
+## Installation (Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nilson89/thumbify/main/install.sh | bash
+```
+
+Das Skript holt thumbify nach `~/thumbify`, installiert bei Bedarf uv, richtet Python mit dem passenden PyTorch für deine Grafikkarte ein und lädt die Modelle (ca. 60 GB). Du brauchst `git`, `curl` und den Treiber deiner Grafikkarte. Wer das Skript vorher lesen möchte, klont das Repository und startet `./install.sh` im Ordner.
+
+Danach startest du thumbify mit `~/thumbify/thumbify.sh`, die Oberfläche öffnet sich unter http://127.0.0.1:7860. **Update:** `./install.sh` noch einmal starten. Mit `./install.sh --dienst` startet thumbify zusätzlich bei jeder Anmeldung von selbst (systemd) und nach einem Absturz neu.
+
+| Variable | Wirkung |
+|---|---|
+| `THUMBIFY_DIR` | Zielordner, sonst `~/thumbify` |
+| `THUMBIFY_DATA` | Ordner für Fotos, Modelle und LoRAs, sonst `data` im Zielordner |
+| `THUMBIFY_GPU` | `cuda` (NVIDIA) oder `rocm` (AMD) erzwingen |
+| `THUMBIFY_SKIP_DOWNLOAD=1` | Modelle jetzt nicht laden |
+
+Getestet ist Linux mit einer NVIDIA RTX 5090 (CachyOS, Treiber 620). AMD unter Linux ist vorbereitet, aber ungetestet.
 
 ## Text auf dem Thumbnail
 

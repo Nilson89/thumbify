@@ -10,3 +10,5 @@ config/local.yaml
 *.safetensors
 thumbify.cmd
 .cache/
+thumbify.sh
+thumbify.sh.new
