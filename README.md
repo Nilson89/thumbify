@@ -12,11 +12,15 @@ Status: im Aufbau (Beta).
 
 - Fotos hochladen, die KI bewertet das Set und sagt, was fehlt (Schärfe, Gesichtsgröße, Vielfalt bei Kleidung, Hintergrund und Blickwinkel)
 - Bildbeschreibungen automatisch per KI
-- Training mit Fortschrittsanzeige und Zwischenständen, mehrere LoRAs unter eigenem Namen
+- Training mit Fortschrittsanzeige und Zwischenständen, nach einer Unterbrechung fortsetzbar, mehrere LoRAs unter eigenem Namen
 - Thumbnail-Bereich mit Varianten, schnelle Vorschau und finale Qualität
 - Text-Editor: Textebenen mit deinen installierten Schriften, Rand und Box
 - Thumbnail-Check: zeigt typische Muster guter Thumbnails und schlägt Verbesserungen vor
 - Startseiten-Ansicht: dein Thumbnail zwischen anderen Videos, am PC, in der Vorschlagsliste und am Handy
+
+### Training fortsetzen
+
+Bricht ein Training ab (Absturz, Stromausfall oder „Abbrechen“), zeigt das LoRA danach die Karte „Fortsetzen“. Ein Klick setzt am letzten gespeicherten Zwischenstand an, verloren sind die Schritte seit diesem Stand (in der Voreinstellung bis zu 250). Ging der Strom genau beim Speichern weg, zählt der Zwischenstand davor, dann sind es bis zu 500. Dafür liegen während des Trainings die zwei neuesten Trainingszustände auf der Platte, zusammen knapp 7 GB. Nach dem Training löscht thumbify sie wieder.
 
 ## Voraussetzungen
 

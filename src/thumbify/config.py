@@ -51,6 +51,10 @@ class Settings:
     final_steps: int = 25
     final_cfg: float = 4.0
     preview_steps: int = 8
+    # Trainingszustand mit jedem Zwischenstand sichern, damit ein unterbrochenes Training fortgesetzt werden kann.
+    # Kostet Platte für die zwei neuesten Zustände (je die LoRA-Gewichte und die AdamW-Werte dazu, zusammen ein paar GB),
+    # nach dem Training werden sie gelöscht.
+    save_state: bool = True
     thumb_size: tuple[int, int] = (1664, 928)
     extra: dict = field(default_factory=dict)
 
