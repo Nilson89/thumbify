@@ -30,6 +30,9 @@ DIT = MODELS / "qwen_image_2512_bf16.safetensors"
 VAE = MODELS / "qwen_image_vae.safetensors"
 TEXT_ENCODER = MODELS / "qwen_2.5_vl_7b.safetensors"
 LIGHTNING = MODELS / "Qwen-Image-2512-Lightning-8steps-V1.0-bf16.safetensors"
+# Dieselbe Datei mit den Schlüsseln, die musubi-tuner beim Mergen sucht (lora_unet_<modul>). Sie entsteht vor der
+# ersten Vorschau aus LIGHTNING (lorakeys.ensure), ohne Download.
+LIGHTNING_MUSUBI = MODELS / "Qwen-Image-2512-Lightning-8steps-V1.0-bf16.musubi.safetensors"
 YUNET = MODELS / "face_detection_yunet_2023mar.onnx"
 SFACE = MODELS / "face_recognition_sface_2021dec.onnx"
 TEXTFINDER = MODELS / "text_detection_en_ppocrv3_2023may.onnx"
