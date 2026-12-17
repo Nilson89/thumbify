@@ -62,11 +62,13 @@ async function ladeJobs() {
   // fertig gewordene Jobs: passende Ansicht neu laden
   for (const j of jobs) {
     const alt = vorher.find((v) => v.id === j.id);
-    if (alt && alt.status !== j.status && j.status === "fertig") {
+    if (!alt || alt.status === j.status) continue;
+    if (j.status === "fertig") {
       if (j.kind === "captions" && state.set) ladeSet(state.set);
-      if (j.kind === "training") ladeLoras();
       if (j.kind === "thumbnail") ladeThumbs();
     }
+    // ein Training auch nach Fehler oder Abbrechen neu laden, dann steht dort gleich „Fortsetzen“
+    if (j.kind === "training" && j.status !== "laeuft") ladeLoras();
   }
   if (state.lora) zeigeTraining();
   if (state.set) captionLive();
@@ -183,6 +185,12 @@ async function zeigeLora() {
   $("#lora-leer").hidden = true; $("#lora-ansicht").hidden = false;
   $("#lora-titel").textContent = `${l.name} · Triggerwort „${l.trigger}“ · Set ${l.set}`;
   $("#lora-status").textContent = l.status === "fertig" ? `fertig${l.dauer_min ? ` in ${l.dauer_min} min` : ""}` : l.status;
+  $("#lora-fortsetzen").hidden = l.fortsetzen_ab == null;
+  $("#lora-fortsetzen").innerHTML = l.fortsetzen_ab
+    ? `Das Training wurde bei Schritt ${l.fortsetzen_ab} oder kurz danach unterbrochen. <button id="fortsetzen">Ab Schritt ${l.fortsetzen_ab} fortsetzen</button>`
+    : `Das Training wurde unterbrochen und hat keinen gespeicherten Stand zum Fortsetzen. <button id="fortsetzen">Mit denselben Bildern neu starten</button>`;
+  const fb = $("#fortsetzen");
+  if (fb) fb.onclick = async () => { try { await api(`/api/loras/${encodeURIComponent(l.name)}/fortsetzen`, { method: "POST" }); ladeJobs(); zeigeLora(); } catch (x) { zeige(x); } };
   zeigeTraining();
   const base = `loras/${l.name}/`;
   $("#lora-vergleich").innerHTML = l.checkpoints.length ? `<h3>Zwischenstände im Vergleich</h3>

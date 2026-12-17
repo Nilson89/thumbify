@@ -6,8 +6,10 @@ import json
 import random
 import re
 import shutil
+import struct
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 from PIL import Image
@@ -152,6 +154,8 @@ def list_loras() -> list[dict]:
     for d in sorted(config.LORAS.glob("*")) if config.LORAS.exists() else []:
         meta = _json(d / "lora.json")
         if meta:
+            if _interrupted(meta):
+                meta["status"] = "unterbrochen"
             out.append(meta)
     return out
 
@@ -160,6 +164,33 @@ def get_lora(name: str) -> dict:
     meta = _json(lora_dir(name) / "lora.json")
     if not meta:
         raise FileNotFoundError(name)
+    return meta
+
+
+def _training_active(lora: str) -> bool:
+    titel = f"LoRA {lora} trainieren"
+    return any(j.title == titel and j.status in ("laeuft", "wartet") for j in list(get_queue().jobs.values()))
+
+
+def _interrupted(meta: dict) -> bool:
+    """Nicht fertig und kein Job dazu: Strom weg, Absturz, Fehler oder abgebrochen."""
+    return meta.get("status") != "fertig" and not _training_active(meta["name"])
+
+
+def lora_view(name: str) -> dict:
+    """Das LoRA für die Oberfläche. ``fortsetzen_ab`` sagt, wo ein unterbrochenes Training weitergeht: der Schritt
+    des letzten Trainingszustands, oder 0 für einen Neustart mit denselben Bildern, wenn noch nichts gespeichert war.
+    None heißt: läuft, wartet, ist fertig oder hat Zwischenstände ohne brauchbaren Zustand.
+    Solange das Training läuft oder wartet, fasst das hier keinen Zustand an, musubi schreibt gerade daran."""
+    meta = get_lora(name)
+    meta["fortsetzen_ab"] = None
+    if _interrupted(meta):
+        meta["status"] = "unterbrochen"
+        point = resume_point(name)
+        if point:
+            meta["fortsetzen_ab"] = point["schritt"]
+        elif not _has_checkpoints(lora_dir(name), meta["datei"]):
+            meta["fortsetzen_ab"] = 0
     return meta
 
 
@@ -182,8 +213,7 @@ def train_job(lora: str, set_name: str, settings: config.Settings) -> Job:
     d = lora_dir(lora)
     titel = f"LoRA {lora} trainieren"
     if (d / "lora.json").exists():
-        aktiv = any(j["title"] == titel and j["status"] in ("laeuft", "wartet") for j in get_queue().list())
-        if aktiv or any(d.glob("*.safetensors")):
+        if _training_active(lora) or any(d.glob("*.safetensors")):
             raise ValueError(f"Ein LoRA namens {lora} gibt es schon")
     sd = set_dir(set_name)
     meta_set = _json(sd / "set.json", {})
@@ -200,24 +230,161 @@ def train_job(lora: str, set_name: str, settings: config.Settings) -> Job:
     toml.write_text(musubi.dataset_toml(train_imgs, d / "cache", settings.resolution), encoding="utf-8")
     meta = {"name": lora, "datei": file_stem, "set": set_name, "trigger": meta_set["trigger"], "klasse": meta_set.get("klasse", "man"),
             "erstellt": time.strftime("%Y-%m-%d %H:%M"), "status": "training", "schritte": settings.train_steps,
-            "checkpoints": [], "gewaehlt": None}
+            "checkpoints": [], "gewaehlt": None, "speichern_alle": settings.save_every}
     _write(d / "lora.json", meta)
+    steps = [Step("Daten vorbereiten: Bilder", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[:1]]
+    steps += [Step("Daten vorbereiten: Texte", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[1:]]
+    steps.append(Step("Training", cmd=musubi.train_cmd(toml, d, file_stem, settings), parse=musubi.parse_train, weight=10))
+    return _training_tail(lora, titel, steps)
+
+
+def _training_tail(lora: str, titel: str, steps: list[Step], resumed: bool = False) -> Job:
+    d = lora_dir(lora)
 
     def evaluate(job: Job) -> None:
         _evaluate(job, lora)
 
-    steps = [Step("Daten vorbereiten: Bilder", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[:1]]
-    steps += [Step("Daten vorbereiten: Texte", cmd=c, weight=0.3) for c in musubi.cache_cmds(toml)[1:]]
-    steps.append(Step("Training", cmd=musubi.train_cmd(toml, d, file_stem, settings), parse=musubi.parse_train, weight=10))
     steps.append(Step("Zwischenstände vergleichen", func=evaluate, weight=2))
 
     def done(job: Job) -> None:
         m = get_lora(lora)
         m["status"] = "fertig"
-        m["dauer_min"] = round((time.time() - (job.started or time.time())) / 60)
+        if not resumed:  # nach einer Unterbrechung kennt der Job nur die Zeit seines letzten Teils
+            m["dauer_min"] = round((time.time() - (job.started or time.time())) / 60)
         _write(d / "lora.json", m)
+        _remove_states(d)  # nur zum Fortsetzen gebraucht
 
     return Job(kind="training", title=titel, steps=steps, on_done=done)
+
+
+# ---------------------------------------------------------------- Training fortsetzen
+
+STATE_RE = re.compile(r"-step(\d+)-state$")  # musubi schreibt am Ende noch <name>-state, den braucht hier niemand
+
+
+def _state_complete(s: Path, thorough: bool = False) -> bool:
+    """Ein Zustand ist nur brauchbar, wenn jede Datei ganz geschrieben ist. Der Strom kann mitten im Speichern
+    weggehen: dann fehlt die letzte Datei (accelerate schreibt random_states zuletzt) oder eine ist abgeschnitten.
+    Geprüft werden Länge und Inhaltsverzeichnis, das kostet auch bei mehreren GB nur ein paar Lesezugriffe.
+    ``thorough`` liest die torch-Dateien einmal ganz und vergleicht ihre Prüfsummen."""
+    st = s / "model.safetensors"
+    try:
+        with st.open("rb") as f:
+            n = struct.unpack("<Q", f.read(8))[0]
+            head = json.loads(f.read(n))
+        end = max((v["data_offsets"][1] for k, v in head.items() if k != "__metadata__"), default=0)
+        if st.stat().st_size != 8 + n + end:
+            return False
+        rest = {f.name for f in s.iterdir() if f.suffix in (".bin", ".pkl", ".pt")} | {"optimizer.bin", "random_states_0.pkl"}
+        for name in sorted(rest):
+            # torch.save schreibt ein ZIP mit dem Verzeichnis am Dateiende, einer abgeschnittenen Datei fehlt es
+            with zipfile.ZipFile(s / name) as z:
+                if not z.namelist() or (thorough and z.testzip() is not None):
+                    return False
+    except (OSError, ValueError, KeyError, struct.error, zipfile.BadZipFile):
+        return False
+    return True
+
+
+def _resume_dirs(d: Path) -> list[tuple[int, Path]]:
+    """Der LoRA-Ordner (Versatz 0) und die Ordner früherer Fortsetzungen mit ihrem Versatz in Schritten."""
+    out = [(0, d)]
+    for f in sorted(d.glob("fortsetzung-*")):
+        info = _json(f / "versatz.json")
+        if info:
+            out.append((int(info["versatz"]), f))
+    return out
+
+
+def resume_point(lora: str, thorough: bool = False) -> dict | None:
+    """Neuester vollständiger Trainingszustand: {"schritt": echter Schritt, "pfad": Ordner} oder None.
+    musubi hält die zwei neuesten vor. Ist der neueste nicht ganz geschrieben, zählt der davor."""
+    states = []
+    for off, folder in _resume_dirs(lora_dir(lora)):
+        for s in folder.glob("*-state"):
+            m = STATE_RE.search(s.name)
+            if m and s.is_dir():
+                states.append((off + int(m.group(1)), s))
+    for step, s in sorted(states, reverse=True):
+        if _state_complete(s, thorough):
+            return {"schritt": step, "pfad": s}
+    return None
+
+
+def _has_checkpoints(d: Path, stem: str) -> bool:
+    return any(any(folder.glob(f"{stem}*.safetensors")) for _, folder in _resume_dirs(d))
+
+
+def _collect(d: Path, stem: str) -> None:
+    """Holt die Zwischenstände aus den Fortsetzungs-Ordnern in den LoRA-Ordner, mit dem echten Schritt im Namen.
+    Läuft beliebig oft: was schon verschoben ist, ist weg aus dem Unterordner."""
+    for off, folder in _resume_dirs(d)[1:]:
+        for f in folder.glob(f"{stem}*.safetensors"):
+            m = re.search(r"-step(\d+)$", f.stem)
+            name = f"{stem}-step{off + int(m.group(1)):08d}.safetensors" if m else f"{stem}.safetensors"
+            f.replace(d / name)
+
+
+def _remove_states(d: Path, keep: Path | None = None) -> None:
+    for _, folder in _resume_dirs(d):
+        for s in folder.glob("*-state"):
+            if s != keep:
+                shutil.rmtree(s, ignore_errors=True)
+    for f in d.glob("fortsetzung-*"):
+        if not any(f.glob("*-state")) and not any(f.glob("*.safetensors")):
+            shutil.rmtree(f, ignore_errors=True)
+
+
+def resume_job(lora: str, settings: config.Settings) -> Job:
+    """Setzt ein unterbrochenes Training am letzten gespeicherten Zustand fort (Strom weg, Absturz, abgebrochen).
+    Gibt es noch keinen Zustand (abgebrochen vor dem ersten Zwischenstand), startet es mit denselben Bildern neu."""
+    d = lora_dir(lora)
+    meta = get_lora(lora)
+    if _training_active(meta["name"]):
+        raise ValueError(f"{lora} trainiert gerade")
+    if meta.get("status") == "fertig":
+        raise ValueError(f"{lora} ist schon fertig trainiert")
+    stem, total = meta["datei"], meta["schritte"]
+    save_every = meta.get("speichern_alle", settings.save_every)
+    point = resume_point(lora, thorough=True)
+    if not point and _has_checkpoints(d, stem):  # ein Neustart würde die vorhandenen Zwischenstände löschen
+        raise ValueError("Kein vollständiger Trainingszustand da, das Training lässt sich nicht fortsetzen")
+    start = point["schritt"] if point else 0
+    # Zwischenstände nach dem Zustand können halb geschrieben sein (der Strom ging beim Speichern weg) und werden neu erzeugt
+    _collect(d, stem)
+    for st, f in _checkpoints(d, stem):
+        if start < st < 10 ** 9 or (st == 10 ** 9 and start < total):
+            f.unlink()
+    out = d / f"fortsetzung-{start:08d}" if point else d
+    if point and out.exists():
+        shutil.rmtree(out)  # Rest eines Fortsetzungsversuchs, der vor seinem ersten Zustand abgebrochen ist
+    _remove_states(d, keep=point["pfad"] if point else None)  # ältere und halb geschriebene Zustände
+    if point:
+        out.mkdir()
+        _write(out / "versatz.json", {"versatz": start})
+    meta["status"] = "training"
+    _write(d / "lora.json", meta)
+
+    toml = d / "dataset.toml"
+    # ohne Zustand kann auch der Cache halb geschrieben sein, dann wird er neu gerechnet
+    caches = musubi.cache_cmds(toml, skip_existing=bool(point))
+    wort = "prüfen" if point else "vorbereiten"
+    steps = [Step(f"Daten {wort}: Bilder", cmd=caches[0], weight=0.1 if point else 0.3),
+             Step(f"Daten {wort}: Texte", cmd=caches[1], weight=0.1 if point else 0.3)]
+
+    def parse(line: str):
+        info = musubi.parse_train(line)
+        if info and "step" in info:
+            info = dict(info, step=info["step"] + start, total=total)
+        return info
+
+    if start < total:  # sonst lief das Training durch und nur der Vergleich danach fehlt
+        cmd = musubi.train_cmd(toml, out, stem, settings, steps=total - start, save_every=save_every,
+                               resume=point["pfad"] if point else None)
+        # Gewicht 10 wie beim ersten Lauf: der Balken zeigt den echten Schritt (start + n von total)
+        steps.append(Step(f"Training ab Schritt {start}" if point else "Training", cmd=cmd, parse=parse, weight=10))
+    steps.append(Step("Zwischenstände einsammeln", func=lambda job: _collect(d, stem), weight=0.05))
+    return _training_tail(lora, f"LoRA {meta['name']} trainieren", steps, resumed=bool(point))
 
 
 def _checkpoints(d: Path, stem: str) -> list[tuple[int, Path]]:

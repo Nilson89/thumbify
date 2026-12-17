@@ -31,18 +31,27 @@ def dataset_toml(image_dir: Path, cache_dir: Path, resolution: int) -> str:
     )
 
 
-def cache_cmds(toml: Path) -> list[list[str]]:
+def cache_cmds(toml: Path, skip_existing: bool = False) -> list[list[str]]:
     py = str(config.PYTHON)
-    return [
+    cmds = [
         [py, str(SRC() / "qwen_image_cache_latents.py"), "--dataset_config", str(toml), "--vae", str(config.VAE)],
         [py, str(SRC() / "qwen_image_cache_text_encoder_outputs.py"), "--dataset_config", str(toml),
          "--text_encoder", str(config.TEXT_ENCODER), "--batch_size", "1"],
     ]
+    if skip_existing:  # Fortsetzen: der Cache vom ersten Lauf ist schon da
+        for c in cmds:
+            c.append("--skip_existing")
+    return cmds
 
 
-def train_cmd(toml: Path, out_dir: Path, name: str, s: config.Settings) -> list[str]:
+def train_cmd(toml: Path, out_dir: Path, name: str, s: config.Settings, steps: int | None = None,
+              save_every: int | None = None, resume: Path | None = None) -> list[str]:
+    """Training. Mit jedem Zwischenstand speichert musubi auch den Trainingszustand (LoRA, Optimizer,
+    Zufallszahlen) in einen Ordner ``<name>-step<N>-state``. ``resume`` setzt an so einem Zustand fort; musubi zählt die Schritte
+    dann wieder ab 0, deshalb übergibt der Aufrufer die restlichen Schritte und einen eigenen Ausgabeordner."""
+    save_every = save_every or s.save_every
     # fp8 + Block-Swap 4: ~26 GB, 5,2 s/Schritt auf der R9700 bei 1024 px (gemessen 02.12.2026)
-    return [
+    cmd = [
         str(config.PYTHON), "-m", "accelerate.commands.launch", "--num_processes", "1", "--num_machines", "1",
         "--mixed_precision", "bf16", "--dynamo_backend", "no", "--num_cpu_threads_per_process", "1",
         str(SRC() / "qwen_image_train_network.py"),
@@ -53,9 +62,17 @@ def train_cmd(toml: Path, out_dir: Path, name: str, s: config.Settings) -> list[
         "--optimizer_type", "adamw", "--learning_rate", s.learning_rate, "--gradient_checkpointing",
         "--max_data_loader_n_workers", "2", "--persistent_data_loader_workers",
         "--network_module", "networks.lora_qwen_image", "--network_dim", str(s.rank), "--network_alpha", str(s.rank),
-        "--max_train_steps", str(s.train_steps), "--save_every_n_steps", str(s.save_every), "--seed", "42",
+        "--max_train_steps", str(steps or s.train_steps), "--save_every_n_steps", str(save_every), "--seed", "42",
         "--output_dir", str(out_dir), "--output_name", name,
     ]
+    if s.save_state:
+        # Die zwei neuesten Zustände bleiben liegen. musubi löscht bei Schritt N den Zustand vom letzten Vielfachen
+        # von save_every unterhalb von N - Wert, mit Wert = save_every also den vorletzten. Mit nur einem wäre
+        # nach einem Stromausfall beim Speichern der alte schon gelöscht und der neue nicht ganz auf der Platte.
+        cmd += ["--save_state", "--save_last_n_steps_state", str(save_every)]
+    if resume:
+        cmd += ["--resume", str(resume)]
+    return cmd
 
 
 def prompt_line(prompt: str, w: int, h: int, seed: int, steps: int, cfg: float) -> str:

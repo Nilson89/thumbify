@@ -152,7 +152,7 @@ def loras():
 
 @app.get("/api/loras/{name}")
 def lora(name: str):
-    return wf.get_lora(name)
+    return wf.lora_view(name)
 
 
 class Train(BaseModel):
@@ -176,6 +176,11 @@ class Select(BaseModel):
 @app.post("/api/loras/{name}/auswahl")
 def select(name: str, body: Select):
     return wf.select_checkpoint(name, body.datei)
+
+
+@app.post("/api/loras/{name}/fortsetzen")
+def resume(name: str):
+    return get_queue().submit(wf.resume_job(name, config.Settings.load())).public()
 
 
 # ---------------------------------------------------------------- Thumbnails
