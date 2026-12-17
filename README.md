@@ -28,6 +28,8 @@ Grafikkarte mit 32 GB Grafikspeicher (getestet: AMD Radeon AI PRO R9700), 32 GB 
 
 Danach startest du thumbify mit `thumbify.cmd` im Zielordner, die Oberfläche öffnet sich unter http://127.0.0.1:7860. **Update:** `install.bat` noch einmal starten. Deine Fotos, LoRAs und Thumbnails im Ordner `data` bleiben erhalten.
 
+Fehlen beim Start noch Modelldateien (zum Beispiel, weil der Download bei der Installation abgebrochen ist), lädt thumbify sie im Hintergrund nach. Oben rechts steht, welche Datei gerade lädt und wie viel davon schon da ist. Aufträge für Training, Bildbeschreibungen und Thumbnails nimmt thumbify erst an, wenn die Modelle dafür da sind. Bricht der Download ab (Netz weg, Rechner aus), geht er beim nächsten Versuch an derselben Stelle weiter. Jede Datei wird am Ende gegen ihre Prüfsumme von Hugging Face geprüft. Von Hand startest du den Download mit `python -m thumbify.download`. Mit `set THUMBIFY_AUTO_DOWNLOAD=0` vor dem Start lädt thumbify nichts von selbst.
+
 Bei mehreren Grafikkarten nimmt das Skript die mit mindestens 30 GB Grafikspeicher (Prozessorgrafik zählt nicht). Ist das nicht eindeutig, fragt es nach. Mit `set THUMBIFY_GPU=gfx1201` (AMD) oder `set THUMBIFY_GPU=cuda` (NVIDIA) vor dem Start lässt sich die Wahl erzwingen.
 
 ## Text auf dem Thumbnail

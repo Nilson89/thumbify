@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, gpu, musubi, sammlungen, schriften, workflows as wf
+from . import config, download, gpu, musubi, sammlungen, schriften, workflows as wf
 from .jobs import get_queue
 
 WEB = Path(__file__).parent / "web"
@@ -32,6 +32,7 @@ def _startup() -> None:
     config.ensure_dirs()
     get_queue()
     gpu.start()
+    download.start_if_missing()  # fehlende Modelle im Hintergrund laden (THUMBIFY_AUTO_DOWNLOAD=0 schaltet es ab)
 
 
 @app.get("/")
@@ -58,7 +59,7 @@ def status():
              "Lightning": config.LIGHTNING, "Gesichtserkennung": config.YUNET, "Gesichtsmerkmale": config.SFACE,
              "Texterkennung": config.TEXTFINDER}
     return {"gpu": gpu.state(), "modelle": {k: v.exists() for k, v in files.items()},
-            "musubi": musubi.SRC().exists(), "daten": str(config.DATA)}
+            "download": download.state(), "musubi": musubi.SRC().exists(), "daten": str(config.DATA)}
 
 
 @app.get("/api/jobs")
@@ -140,6 +141,7 @@ def caption_job(name: str, body: CaptionJob):
     trig = body.trigger.strip().lower()
     if not trig.isalnum() or len(trig) > 12:
         raise ValueError("Triggerwort: ein Fantasiewort aus Buchstaben und Ziffern, zum Beispiel n1lsn")
+    download.require(config.TEXT_ENCODER)
     return get_queue().submit(wf.caption_job(name, trig, body.klasse, body.nur_fehlende)).public()
 
 
@@ -163,6 +165,7 @@ class Train(BaseModel):
 
 @app.post("/api/loras")
 def train(body: Train):
+    download.require(config.DIT, config.VAE, config.TEXT_ENCODER)
     s = config.Settings.load()
     if body.schritte:
         s.train_steps = max(250, min(4000, body.schritte))
@@ -193,6 +196,7 @@ class Thumb(BaseModel):
 def thumb(body: Thumb):
     if not body.idee.strip():
         raise ValueError("Beschreibe kurz, was auf dem Thumbnail passieren soll")
+    download.require(config.DIT, config.VAE, config.TEXT_ENCODER, *([config.LIGHTNING] if body.modus == "vorschau" else []))
     s = config.Settings.load()
     job = wf.thumb_job(body.lora, body.idee, max(1, min(8, body.varianten)), body.modus, body.seed, s,
                        max(0.3, min(1.3, body.staerke)))
